@@ -1,17 +1,6 @@
 <?php
-// ============================================================
-// Messaging Model Functions
-// File: parent-teacher-backend/models/message_model.php
-// Description: Reusable database functions for `conversations`, `conversation_participants`, and `messages` tables.
-// ============================================================
 
-/**
- * Fetches active conversation threads for a specific user.
- *
- * @param PDO $pdo Active database connection instance
- * @param int $userId Current authenticated user ID
- * @return array List of conversation threads with participant details
- */
+/* Fetches active conversation threads for a specific user. */
 function getUserConversations($pdo, $userId) {
     $stmt = $pdo->prepare("
         SELECT 
@@ -41,14 +30,7 @@ function getUserConversations($pdo, $userId) {
     return $stmt->fetchAll();
 }
 
-/**
- * Fetches chronological messages inside a conversation thread.
- *
- * @param PDO $pdo Active database connection instance
- * @param int $conversationId Target conversation thread ID
- * @param int $limit Max messages to return
- * @return array List of message items
- */
+/* Fetches chronological messages inside a conversation thread. */
 function getConversationMessages($pdo, $conversationId, $limit = 50) {
     $stmt = $pdo->prepare("
         SELECT 
@@ -72,15 +54,7 @@ function getConversationMessages($pdo, $conversationId, $limit = 50) {
     return $stmt->fetchAll();
 }
 
-/**
- * Posts a new direct message into a conversation thread.
- *
- * @param PDO $pdo Active database connection instance
- * @param int $conversationId Target conversation ID
- * @param int $senderUserId Sender's user ID
- * @param string $messageText Message body text
- * @return int Newly created message primary key ID
- */
+/* Posts a new direct message into a conversation thread. */
 function sendMessage($pdo, $conversationId, $senderUserId, $messageText) {
     $stmt = $pdo->prepare("
         INSERT INTO messages (conversation_id, sender_id, message_text, is_read) 
@@ -96,14 +70,7 @@ function sendMessage($pdo, $conversationId, $senderUserId, $messageText) {
     return $messageId;
 }
 
-/**
- * Creates a new conversation thread between participants.
- *
- * @param PDO $pdo Active database connection instance
- * @param int|null $studentId Optional context student ID
- * @param array $participantUserIds Array of user IDs joining the thread
- * @return int Newly created conversation ID
- */
+/* Creates a new conversation thread between participants. */
 function createConversationThread($pdo, $studentId, array $participantUserIds) {
     $pdo->prepare("INSERT INTO conversations (student_id) VALUES (?)")
         ->execute([$studentId ? (int)$studentId : null]);

@@ -49,6 +49,9 @@ export async function apiRequest(endpoint, options = {}) {
     const result = await response.json();
 
     if (!response.ok || result.success === false) {
+      if (response.status === 401) {
+        await AsyncStorage.removeItem('userToken');
+      }
       const errorMessage = result.message || 'An unexpected server error occurred.';
       const error = new Error(errorMessage);
       error.status = response.status;

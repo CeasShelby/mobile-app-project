@@ -47,7 +47,8 @@ try {
             m.message_text AS message_text,
             m.is_read,
             m.created_at,
-            u.full_name AS sender_name
+            u.full_name AS sender_name,
+            u.profile_picture AS sender_profile_picture
         FROM messages m
         JOIN users u ON m.sender_id = u.id
         WHERE m.conversation_id = ?

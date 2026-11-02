@@ -1,0 +1,1142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Use Case Specification - Parent-Teacher Communication App</title>
+  <style>
+    :root {
+      --primary: #1e3a8a;
+      --primary-light: #3b82f6;
+      --accent: #0284c7;
+      --bg: #0f172a;
+      --card-bg: #1e293b;
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+      --border: #334155;
+      
+      --admin-color: #3b82f6;
+      --admin-bg: rgba(59, 130, 246, 0.15);
+      --teacher-color: #10b981;
+      --teacher-bg: rgba(16, 185, 129, 0.15);
+      --parent-color: #a855f7;
+      --parent-bg: rgba(168, 85, 247, 0.15);
+      --system-color: #f59e0b;
+      --system-bg: rgba(245, 158, 11, 0.15);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      padding: 2rem;
+    }
+
+    .container {
+      max-width: 1280px;
+      margin: 0 auto;
+    }
+
+    /* Header */
+    header {
+      background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 2.5rem;
+      margin-bottom: 2rem;
+      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5);
+      position: relative;
+      overflow: hidden;
+    }
+
+    header::after {
+      content: '';
+      position: absolute;
+      top: -50%;
+      right: -10%;
+      width: 400px;
+      height: 400px;
+      background: radial-gradient(circle, rgba(59, 130, 246, 0.15) 0%, transparent 70%);
+      pointer-events: none;
+    }
+
+    .header-badge {
+      display: inline-block;
+      background: var(--admin-bg);
+      color: var(--admin-color);
+      border: 1px solid rgba(59, 130, 246, 0.3);
+      padding: 4px 14px;
+      border-radius: 20px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+      margin-bottom: 1rem;
+      text-transform: uppercase;
+    }
+
+    h1 {
+      font-size: 2.5rem;
+      font-weight: 800;
+      background: linear-gradient(to right, #ffffff, #93c5fd);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 0.5rem;
+    }
+
+    .subtitle {
+      color: var(--text-muted);
+      font-size: 1.1rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .meta-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 1rem;
+      border-top: 1px solid var(--border);
+      padding-top: 1.5rem;
+      margin-top: 1rem;
+    }
+
+    .meta-item {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .meta-label {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .meta-value {
+      font-size: 1rem;
+      font-weight: 600;
+      color: #e2e8f0;
+    }
+
+    /* Controls Bar */
+    .controls {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 1rem;
+      margin-bottom: 2rem;
+      background: var(--card-bg);
+      padding: 1rem 1.5rem;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+
+    .filter-tabs {
+      display: flex;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+
+    .tab-btn {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      padding: 8px 16px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.9rem;
+      transition: all 0.2s ease;
+    }
+
+    .tab-btn:hover {
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text);
+    }
+
+    .tab-btn.active {
+      background: var(--primary-light);
+      color: white;
+      border-color: var(--primary-light);
+    }
+
+    .search-box {
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 14px;
+      color: white;
+      font-size: 0.9rem;
+      width: 260px;
+      outline: none;
+    }
+
+    .search-box:focus {
+      border-color: var(--primary-light);
+    }
+
+    .print-btn {
+      background: #0284c7;
+      color: white;
+      border: none;
+      padding: 8px 16px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.9rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .print-btn:hover {
+      background: #0369a1;
+    }
+
+    /* Visual UML Section */
+    .diagram-section {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 2rem;
+      margin-bottom: 2.5rem;
+    }
+
+    .section-title {
+      font-size: 1.5rem;
+      font-weight: 700;
+      margin-bottom: 1.5rem;
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .section-title::before {
+      content: '';
+      display: inline-block;
+      width: 4px;
+      height: 24px;
+      background: var(--primary-light);
+      border-radius: 2px;
+    }
+
+    .uml-container {
+      width: 100%;
+      overflow-x: auto;
+      display: flex;
+      justify-content: center;
+      background: #0b1120;
+      padding: 1.5rem;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.05);
+    }
+
+    /* Actors Section */
+    .actors-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 1.25rem;
+      margin-bottom: 2.5rem;
+    }
+
+    .actor-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.25rem;
+      display: flex;
+      align-items: flex-start;
+      gap: 1rem;
+      transition: transform 0.2s ease, border-color 0.2s ease;
+    }
+
+    .actor-card:hover {
+      transform: translateY(-2px);
+    }
+
+    .actor-icon {
+      width: 48px;
+      height: 48px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.5rem;
+      flex-shrink: 0;
+    }
+
+    .actor-admin .actor-icon { background: var(--admin-bg); color: var(--admin-color); }
+    .actor-teacher .actor-icon { background: var(--teacher-bg); color: var(--teacher-color); }
+    .actor-parent .actor-icon { background: var(--parent-bg); color: var(--parent-color); }
+    .actor-system .actor-icon { background: var(--system-bg); color: var(--system-color); }
+
+    .actor-info h3 {
+      font-size: 1.1rem;
+      font-weight: 700;
+      margin-bottom: 0.25rem;
+    }
+
+    .actor-info p {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+    }
+
+    /* Use Cases List */
+    .use-cases-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 1.5rem;
+      margin-bottom: 3rem;
+    }
+
+    .uc-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 1.75rem;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .uc-card:hover {
+      border-color: #475569;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+    }
+
+    .uc-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      flex-wrap: wrap;
+      gap: 1rem;
+      margin-bottom: 1.25rem;
+      padding-bottom: 1rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .uc-id-title {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+    }
+
+    .uc-id {
+      background: rgba(255, 255, 255, 0.08);
+      color: #e2e8f0;
+      font-family: monospace;
+      font-size: 0.95rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+    }
+
+    .uc-title {
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: #f1f5f9;
+    }
+
+    .actor-pill {
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .pill-admin { background: var(--admin-bg); color: var(--admin-color); border: 1px solid rgba(59,130,246,0.3); }
+    .pill-teacher { background: var(--teacher-bg); color: var(--teacher-color); border: 1px solid rgba(16,185,129,0.3); }
+    .pill-parent { background: var(--parent-bg); color: var(--parent-color); border: 1px solid rgba(168,85,247,0.3); }
+    .pill-system { background: var(--system-bg); color: var(--system-color); border: 1px solid rgba(245,158,11,0.3); }
+
+    .uc-meta-bar {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 1rem;
+      background: #0f172a;
+      padding: 1rem;
+      border-radius: 10px;
+      margin-bottom: 1.25rem;
+      font-size: 0.88rem;
+    }
+
+    .uc-meta-field strong {
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .uc-meta-field span {
+      color: #cbd5e1;
+    }
+
+    /* Flow Steps */
+    .flow-title {
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: #cbd5e1;
+      margin-bottom: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .flow-steps {
+      list-style: none;
+      position: relative;
+      padding-left: 1.5rem;
+      margin-bottom: 1.25rem;
+    }
+
+    .flow-steps::before {
+      content: '';
+      position: absolute;
+      left: 7px;
+      top: 10px;
+      bottom: 10px;
+      width: 2px;
+      background: var(--border);
+    }
+
+    .flow-step {
+      position: relative;
+      margin-bottom: 0.75rem;
+      font-size: 0.92rem;
+      color: #e2e8f0;
+    }
+
+    .flow-step:last-child {
+      margin-bottom: 0;
+    }
+
+    .flow-step::before {
+      content: '';
+      position: absolute;
+      left: -1.5rem;
+      top: 6px;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--primary-light);
+      border: 2px solid var(--card-bg);
+    }
+
+    .alt-flow {
+      background: rgba(239, 68, 68, 0.1);
+      border-left: 3px solid #ef4444;
+      padding: 0.85rem 1rem;
+      border-radius: 0 8px 8px 0;
+      font-size: 0.88rem;
+      margin-top: 0.75rem;
+      color: #fca5a5;
+    }
+
+    .alt-flow strong {
+      color: #f87171;
+    }
+
+    .postcondition {
+      background: rgba(16, 185, 129, 0.1);
+      border-left: 3px solid #10b981;
+      padding: 0.85rem 1rem;
+      border-radius: 0 8px 8px 0;
+      font-size: 0.88rem;
+      margin-top: 0.75rem;
+      color: #6ee7b7;
+    }
+
+    /* Non-Functional Specs */
+    .nfr-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 1.25rem;
+      margin-bottom: 3rem;
+    }
+
+    .nfr-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.5rem;
+    }
+
+    .nfr-icon {
+      font-size: 1.5rem;
+      margin-bottom: 0.5rem;
+    }
+
+    .nfr-title {
+      font-size: 1.1rem;
+      font-weight: 700;
+      margin-bottom: 0.5rem;
+      color: #f1f5f9;
+    }
+
+    .nfr-desc {
+      font-size: 0.88rem;
+      color: var(--text-muted);
+    }
+
+    /* Print Styles */
+    @media print {
+      body {
+        background: white;
+        color: black;
+        padding: 0;
+      }
+      .controls, .search-box, .print-btn {
+        display: none !important;
+      }
+      header, .diagram-section, .actor-card, .uc-card, .nfr-card {
+        background: white !important;
+        border: 1px solid #ccc !important;
+        color: black !important;
+        box-shadow: none !important;
+        page-break-inside: avoid;
+      }
+      h1, .uc-title, .actor-info h3, .nfr-title {
+        color: black !important;
+        -webkit-text-fill-color: black !important;
+      }
+      .subtitle, .meta-label, .meta-value, .uc-meta-field span, .flow-step, .nfr-desc {
+        color: #333 !important;
+      }
+      .uc-meta-bar {
+        background: #f1f5f9 !important;
+        border: 1px solid #ddd;
+      }
+      .pill-admin, .pill-teacher, .pill-parent, .pill-system {
+        border: 1px solid #999 !important;
+        color: black !important;
+      }
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <!-- Header -->
+  <header>
+    <div class="header-badge">Academic Project Defense Specification</div>
+    <h1>Parent–Teacher Communication App</h1>
+    <div class="subtitle">System Architecture & Complete Use Case Functional Specification</div>
+    
+    <div class="meta-grid">
+      <div class="meta-item">
+        <span class="meta-label">Technology Stack</span>
+        <span class="meta-value">React Native (Expo) + PHP PDO / MySQL</span>
+      </div>
+      <div class="meta-item">
+        <span class="meta-label">Deployment Environment</span>
+        <span class="meta-value">Local XAMPP (Apache + MariaDB)</span>
+      </div>
+      <div class="meta-item">
+        <span class="meta-label">Security Protocol</span>
+        <span class="meta-value">JWT Bearer Token + Bcrypt Hashing</span>
+      </div>
+      <div class="meta-item">
+        <span class="meta-label">Target Users</span>
+        <span class="meta-value">Admins, Teachers, Parents</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Controls Bar -->
+  <div class="controls">
+    <div class="filter-tabs">
+      <button class="tab-btn active" onclick="filterRole('all')">All Use Cases (16)</button>
+      <button class="tab-btn" onclick="filterRole('admin')">Admin (4)</button>
+      <button class="tab-btn" onclick="filterRole('teacher')">Teacher (4)</button>
+      <button class="tab-btn" onclick="filterRole('parent')">Parent (6)</button>
+      <button class="tab-btn" onclick="filterRole('system')">System (2)</button>
+    </div>
+    <div style="display: flex; gap: 0.75rem; align-items: center;">
+      <input type="text" id="searchInput" class="search-box" placeholder="Search use cases..." onkeyup="searchUseCases()">
+      <button class="print-btn" onclick="window.print()">
+        <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2m-4 0h-8v4h8v-4z"></path></svg>
+        Print / PDF
+      </button>
+    </div>
+  </div>
+
+  <!-- Key System Actors -->
+  <h2 class="section-title">System Actors</h2>
+  <div class="actors-grid">
+    <div class="actor-card actor-admin">
+      <div class="actor-icon">👨‍💼</div>
+      <div class="actor-info">
+        <h3>School Admin</h3>
+        <p>Manages user registration, class assignments, system metrics, and school-wide announcements.</p>
+      </div>
+    </div>
+    <div class="actor-card actor-teacher">
+      <div class="actor-icon">👨‍🏫</div>
+      <div class="actor-info">
+        <h3>Class Teacher</h3>
+        <p>Records daily roll call attendance, submits academic progress marks, and chats with parents.</p>
+      </div>
+    </div>
+    <div class="actor-card actor-parent">
+      <div class="actor-icon">👪</div>
+      <div class="actor-info">
+        <h3>Parent / Guardian</h3>
+        <p>Monitors child attendance and grades, receives announcements, and communicates with teachers.</p>
+      </div>
+    </div>
+    <div class="actor-card actor-system">
+      <div class="actor-icon">⚙️</div>
+      <div class="actor-info">
+        <h3>System / Backend</h3>
+        <p>Automates push notifications, validates JWT session tokens, and enforces relational data constraints.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Interactive Visual UML Diagram -->
+  <div class="diagram-section">
+    <h2 class="section-title">Visual Use Case Model Overview</h2>
+    <div class="uml-container">
+      <svg width="950" height="420" viewBox="0 0 950 420" xmlns="http://www.w3.org/2000/svg">
+        <!-- Background grid styling -->
+        <defs>
+          <linearGradient id="grad-admin" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#1e40af"/>
+            <stop offset="100%" stop-color="#3b82f6"/>
+          </linearGradient>
+          <linearGradient id="grad-teacher" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#065f46"/>
+            <stop offset="100%" stop-color="#10b981"/>
+          </linearGradient>
+          <linearGradient id="grad-parent" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#5b21b6"/>
+            <stop offset="100%" stop-color="#a855f7"/>
+          </linearGradient>
+          <linearGradient id="grad-system" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#92400e"/>
+            <stop offset="100%" stop-color="#f59e0b"/>
+          </linearGradient>
+        </defs>
+
+        <!-- System Boundary Box -->
+        <rect x="220" y="20" width="510" height="380" rx="16" fill="#1e293b" stroke="#334155" stroke-width="2" stroke-dasharray="6,6"/>
+        <text x="475" y="45" fill="#94a3b8" font-size="14" font-weight="700" text-anchor="middle" letter-spacing="1">PARENT-TEACHER MOBILE APP BOUNDARY</text>
+
+        <!-- Actor Boxes Left & Right -->
+        <!-- ADMIN -->
+        <g transform="translate(30, 40)">
+          <rect width="140" height="60" rx="10" fill="url(#grad-admin)"/>
+          <text x="70" y="35" fill="white" font-size="14" font-weight="700" text-anchor="middle">👨‍💼 Admin</text>
+        </g>
+        <!-- TEACHER -->
+        <g transform="translate(30, 130)">
+          <rect width="140" height="60" rx="10" fill="url(#grad-teacher)"/>
+          <text x="70" y="35" fill="white" font-size="14" font-weight="700" text-anchor="middle">👨‍🏫 Teacher</text>
+        </g>
+        <!-- PARENT -->
+        <g transform="translate(30, 220)">
+          <rect width="140" height="60" rx="10" fill="url(#grad-parent)"/>
+          <text x="70" y="35" fill="white" font-size="14" font-weight="700" text-anchor="middle">👪 Parent</text>
+        </g>
+        <!-- SYSTEM -->
+        <g transform="translate(30, 310)">
+          <rect width="140" height="60" rx="10" fill="url(#grad-system)"/>
+          <text x="70" y="35" fill="white" font-size="14" font-weight="700" text-anchor="middle">⚙️ System</text>
+        </g>
+
+        <!-- Use Case Ellipses (Central Column 1) -->
+        <g transform="translate(250, 70)">
+          <ellipse cx="100" cy="22" rx="90" ry="22" fill="#0f172a" stroke="#3b82f6" stroke-width="2"/>
+          <text x="100" y="26" fill="#e2e8f0" font-size="12" font-weight="600" text-anchor="middle">UC-01: Manage Users</text>
+        </g>
+        <g transform="translate(250, 125)">
+          <ellipse cx="100" cy="22" rx="90" ry="22" fill="#0f172a" stroke="#3b82f6" stroke-width="2"/>
+          <text x="100" y="26" fill="#e2e8f0" font-size="12" font-weight="600" text-anchor="middle">UC-02: Manage Classes</text>
+        </g>
+        <g transform="translate(250, 180)">
+          <ellipse cx="100" cy="22" rx="90" ry="22" fill="#0f172a" stroke="#10b981" stroke-width="2"/>
+          <text x="100" y="26" fill="#e2e8f0" font-size="12" font-weight="600" text-anchor="middle">UC-04: Record Attendance</text>
+        </g>
+        <g transform="translate(250, 235)">
+          <ellipse cx="100" cy="22" rx="90" ry="22" fill="#0f172a" stroke="#10b981" stroke-width="2"/>
+          <text x="100" y="26" fill="#e2e8f0" font-size="12" font-weight="600" text-anchor="middle">UC-05: Record Grades</text>
+        </g>
+        <g transform="translate(250, 290)">
+          <ellipse cx="100" cy="22" rx="90" ry="22" fill="#0f172a" stroke="#a855f7" stroke-width="2"/>
+          <text x="100" y="26" fill="#e2e8f0" font-size="12" font-weight="600" text-anchor="middle">UC-09: Child Dashboard</text>
+        </g>
+        <g transform="translate(250, 345)">
+          <ellipse cx="100" cy="22" rx="90" ry="22" fill="#0f172a" stroke="#f59e0b" stroke-width="2"/>
+          <text x="100" y="26" fill="#e2e8f0" font-size="12" font-weight="600" text-anchor="middle">UC-15: Notifications</text>
+        </g>
+
+        <!-- Use Case Ellipses (Central Column 2) -->
+        <g transform="translate(500, 70)">
+          <ellipse cx="100" cy="22" rx="90" ry="22" fill="#0f172a" stroke="#3b82f6" stroke-width="2"/>
+          <text x="100" y="26" fill="#e2e8f0" font-size="12" font-weight="600" text-anchor="middle">UC-03: Overview Dashboard</text>
+        </g>
+        <g transform="translate(500, 125)">
+          <ellipse cx="100" cy="22" rx="90" ry="22" fill="#0f172a" stroke="#3b82f6" stroke-width="2"/>
+          <text x="100" y="26" fill="#e2e8f0" font-size="12" font-weight="600" text-anchor="middle">UC-07: School Announcements</text>
+        </g>
+        <g transform="translate(500, 180)">
+          <ellipse cx="100" cy="22" rx="90" ry="22" fill="#0f172a" stroke="#a855f7" stroke-width="2"/>
+          <text x="100" y="26" fill="#e2e8f0" font-size="12" font-weight="600" text-anchor="middle">UC-06/12: Direct Messaging</text>
+        </g>
+        <g transform="translate(500, 235)">
+          <ellipse cx="100" cy="22" rx="90" ry="22" fill="#0f172a" stroke="#a855f7" stroke-width="2"/>
+          <text x="100" y="26" fill="#e2e8f0" font-size="12" font-weight="600" text-anchor="middle">UC-10: Attendance History</text>
+        </g>
+        <g transform="translate(500, 290)">
+          <ellipse cx="100" cy="22" rx="90" ry="22" fill="#0f172a" stroke="#a855f7" stroke-width="2"/>
+          <text x="100" y="26" fill="#e2e8f0" font-size="12" font-weight="600" text-anchor="middle">UC-11: Academic Report</text>
+        </g>
+        <g transform="translate(500, 345)">
+          <ellipse cx="100" cy="22" rx="90" ry="22" fill="#0f172a" stroke="#f59e0b" stroke-width="2"/>
+          <text x="100" y="26" fill="#e2e8f0" font-size="12" font-weight="600" text-anchor="middle">UC-16: JWT Authentication</text>
+        </g>
+
+        <!-- Connecting Lines -->
+        <!-- Admin Lines -->
+        <line x1="170" y1="70" x2="250" y2="92" stroke="#3b82f6" stroke-width="2" opacity="0.6"/>
+        <line x1="170" y1="70" x2="250" y2="147" stroke="#3b82f6" stroke-width="2" opacity="0.6"/>
+        <line x1="170" y1="70" x2="500" y2="92" stroke="#3b82f6" stroke-width="2" opacity="0.6"/>
+        <line x1="170" y1="70" x2="500" y2="147" stroke="#3b82f6" stroke-width="2" opacity="0.6"/>
+
+        <!-- Teacher Lines -->
+        <line x1="170" y1="160" x2="250" y2="202" stroke="#10b981" stroke-width="2" opacity="0.6"/>
+        <line x1="170" y1="160" x2="250" y2="257" stroke="#10b981" stroke-width="2" opacity="0.6"/>
+        <line x1="170" y1="160" x2="500" y2="202" stroke="#10b981" stroke-width="2" opacity="0.6"/>
+
+        <!-- Parent Lines -->
+        <line x1="170" y1="250" x2="250" y2="312" stroke="#a855f7" stroke-width="2" opacity="0.6"/>
+        <line x1="170" y1="250" x2="500" y2="202" stroke="#a855f7" stroke-width="2" opacity="0.6"/>
+        <line x1="170" y1="250" x2="500" y2="257" stroke="#a855f7" stroke-width="2" opacity="0.6"/>
+        <line x1="170" y1="250" x2="500" y2="312" stroke="#a855f7" stroke-width="2" opacity="0.6"/>
+
+        <!-- System Lines -->
+        <line x1="170" y1="340" x2="250" y2="367" stroke="#f59e0b" stroke-width="2" opacity="0.6"/>
+        <line x1="170" y1="340" x2="500" y2="367" stroke="#f59e0b" stroke-width="2" opacity="0.6"/>
+      </svg>
+    </div>
+  </div>
+
+  <!-- Detailed Use Cases List -->
+  <h2 class="section-title">Detailed Use Case Specifications</h2>
+  <div class="use-cases-grid" id="useCasesList">
+
+    <!-- UC-01 -->
+    <div class="uc-card" data-role="admin" data-keywords="uc-01 register manage users admin teacher parent">
+      <div class="uc-header">
+        <div class="uc-id-title">
+          <span class="uc-id">UC-01</span>
+          <h3 class="uc-title">Register and Manage User Accounts</h3>
+        </div>
+        <span class="actor-pill pill-admin">Admin</span>
+      </div>
+      <div class="uc-meta-bar">
+        <div class="uc-meta-field"><strong>Precondition:</strong> <span>Admin logged in with valid session</span></div>
+        <div class="uc-meta-field"><strong>Trigger:</strong> <span>Admin taps "Add Teacher" or "Add Parent"</span></div>
+      </div>
+      <div class="flow-title">Main Execution Flow</div>
+      <ol class="flow-steps">
+        <li class="flow-step">Admin opens the Admin Dashboard and selects user registration.</li>
+        <li class="flow-step">Admin inputs full name, email, phone number, and temporary password.</li>
+        <li class="flow-step">Backend API validates email uniqueness against the <code>users</code> table.</li>
+        <li class="flow-step">System creates a <code>users</code> record with role (<code>teacher</code> / <code>parent</code>).</li>
+        <li class="flow-step">System creates linked detail row in <code>teachers</code> or <code>parents</code> table.</li>
+        <li class="flow-step">System returns success confirmation and UI updates immediately.</li>
+      </ol>
+      <div class="alt-flow"><strong>Alternative Flow (Email Exists):</strong> Backend returns "Email already registered" error; Admin corrects email and resubmits.</div>
+      <div class="postcondition"><strong>Postcondition:</strong> New user account is active and able to authenticate via login.</div>
+    </div>
+
+    <!-- UC-02 -->
+    <div class="uc-card" data-role="admin" data-keywords="uc-02 manage class streams admin homeroom">
+      <div class="uc-header">
+        <div class="uc-id-title">
+          <span class="uc-id">UC-02</span>
+          <h3 class="uc-title">Create & Assign Class Streams</h3>
+        </div>
+        <span class="actor-pill pill-admin">Admin</span>
+      </div>
+      <div class="uc-meta-bar">
+        <div class="uc-meta-field"><strong>Precondition:</strong> <span>Admin authenticated</span></div>
+        <div class="uc-meta-field"><strong>Trigger:</strong> <span>Admin taps "Add Class" from dashboard</span></div>
+      </div>
+      <div class="flow-title">Main Execution Flow</div>
+      <ol class="flow-steps">
+        <li class="flow-step">Admin selects a class stream preset (e.g. Senior 3 Science) or enters custom name.</li>
+        <li class="flow-step">Admin assigns a registered homeroom teacher from dropdown list.</li>
+        <li class="flow-step">System inserts new record into <code>classes</code> table.</li>
+        <li class="flow-step">System establishes linkage in <code>teacher_classes</code> lookup table.</li>
+        <li class="flow-step">Class becomes immediately active for student enrollment and attendance roll call.</li>
+      </ol>
+      <div class="postcondition"><strong>Postcondition:</strong> Class stream created and assigned teacher can record attendance for assigned students.</div>
+    </div>
+
+    <!-- UC-03 -->
+    <div class="uc-card" data-role="admin" data-keywords="uc-03 view system overview dashboard metrics admin">
+      <div class="uc-header">
+        <div class="uc-id-title">
+          <span class="uc-id">UC-03</span>
+          <h3 class="uc-title">Admin Views System Overview Dashboard</h3>
+        </div>
+        <span class="actor-pill pill-admin">Admin</span>
+      </div>
+      <div class="uc-meta-bar">
+        <div class="uc-meta-field"><strong>Precondition:</strong> <span>Admin is authenticated</span></div>
+        <div class="uc-meta-field"><strong>Trigger:</strong> <span>App loads Admin Dashboard home tab</span></div>
+      </div>
+      <div class="flow-title">Main Execution Flow</div>
+      <ol class="flow-steps">
+        <li class="flow-step">App sends authenticated GET request to <code>/api/admin/get_overview.php</code>.</li>
+        <li class="flow-step">Backend computes real-time aggregates for students, teachers, parents, and classes.</li>
+        <li class="flow-step">Dashboard renders dynamic metric cards: Total Students, Total Teachers, Total Parents, Total Classes.</li>
+      </ol>
+      <div class="postcondition"><strong>Postcondition:</strong> Admin obtains live real-time metrics of overall school population.</div>
+    </div>
+
+    <!-- UC-04 -->
+    <div class="uc-card" data-role="teacher" data-keywords="uc-04 record student attendance teacher roll call present absent">
+      <div class="uc-header">
+        <div class="uc-id-title">
+          <span class="uc-id">UC-04</span>
+          <h3 class="uc-title">Record Student Daily Attendance</h3>
+        </div>
+        <span class="actor-pill pill-teacher">Teacher</span>
+      </div>
+      <div class="uc-meta-bar">
+        <div class="uc-meta-field"><strong>Precondition:</strong> <span>Teacher logged in and assigned to active class</span></div>
+        <div class="uc-meta-field"><strong>Trigger:</strong> <span>Teacher opens Attendance Roll Call tab</span></div>
+      </div>
+      <div class="flow-title">Main Execution Flow</div>
+      <ol class="flow-steps">
+        <li class="flow-step">Teacher selects assigned class stream.</li>
+        <li class="flow-step">System fetches student roster for the selected class stream.</li>
+        <li class="flow-step">Teacher marks status per student: Present, Absent, Late, or Excused.</li>
+        <li class="flow-step">Teacher taps <strong>"Submit Roll Call"</strong> button.</li>
+        <li class="flow-step">System sends batch payload to <code>/api/attendance/record_batch_attendance.php</code>.</li>
+        <li class="flow-step">System saves attendance records and triggers notification for absent students' parents.</li>
+      </ol>
+      <div class="alt-flow"><strong>Alternative Flow (Duplicate Date):</strong> System performs <code>ON DUPLICATE KEY UPDATE</code> to update existing attendance log without duplicating entries.</div>
+      <div class="postcondition"><strong>Postcondition:</strong> Attendance logged; linked parents receive instantaneous notification for absences.</div>
+    </div>
+
+    <!-- UC-05 -->
+    <div class="uc-card" data-role="teacher" data-keywords="uc-05 record academic progress grades teacher marks test exam">
+      <div class="uc-header">
+        <div class="uc-id-title">
+          <span class="uc-id">UC-05</span>
+          <h3 class="uc-title">Record Academic Progress & Grades</h3>
+        </div>
+        <span class="actor-pill pill-teacher">Teacher</span>
+      </div>
+      <div class="uc-meta-bar">
+        <div class="uc-meta-field"><strong>Precondition:</strong> <span>Teacher logged in with assigned subjects</span></div>
+        <div class="uc-meta-field"><strong>Trigger:</strong> <span>Teacher opens Grades Entry screen</span></div>
+      </div>
+      <div class="flow-title">Main Execution Flow</div>
+      <ol class="flow-steps">
+        <li class="flow-step">Teacher selects target student and subject.</li>
+        <li class="flow-step">Teacher inputs assessment name, type (exam/quiz/homework), marks obtained, total marks, and comments.</li>
+        <li class="flow-step">System saves assessment record into <code>student_progress</code> database table.</li>
+        <li class="flow-step">System dispatches automated push notification to linked parent.</li>
+      </ol>
+      <div class="postcondition"><strong>Postcondition:</strong> Academic grade recorded and rendered on Parent Child Dashboard immediately.</div>
+    </div>
+
+    <!-- UC-06 & UC-12 -->
+    <div class="uc-card" data-role="teacher" data-keywords="uc-06 uc-12 send message direct teacher parent chat conversation">
+      <div class="uc-header">
+        <div class="uc-id-title">
+          <span class="uc-id">UC-06 / UC-12</span>
+          <h3 class="uc-title">Teacher ↔ Parent Direct Messaging</h3>
+        </div>
+        <div>
+          <span class="actor-pill pill-teacher">Teacher</span>
+          <span class="actor-pill pill-parent">Parent</span>
+        </div>
+      </div>
+      <div class="uc-meta-bar">
+        <div class="uc-meta-field"><strong>Precondition:</strong> <span>Both users authenticated with active accounts</span></div>
+        <div class="uc-meta-field"><strong>Trigger:</strong> <span>User opens Contact list and selects recipient</span></div>
+      </div>
+      <div class="flow-title">Main Execution Flow</div>
+      <ol class="flow-steps">
+        <li class="flow-step">User navigates to Messaging Contacts tab.</li>
+        <li class="flow-step">Parent sees school teachers; Teacher sees linked parents, colleagues, and admins.</li>
+        <li class="flow-step">User taps contact to load or create conversation thread.</li>
+        <li class="flow-step">User inputs message content and taps Send.</li>
+        <li class="flow-step">System stores message in <code>messages</code> table with <code>is_read = 0</code>.</li>
+        <li class="flow-step">Recipient receives unread badge indicator; upon opening thread, system updates <code>is_read = 1</code>.</li>
+      </ol>
+      <div class="postcondition"><strong>Postcondition:</strong> Message stored in database, unread counter updated, conversation thread refreshed.</div>
+    </div>
+
+    <!-- UC-07 -->
+    <div class="uc-card" data-role="admin" data-keywords="uc-07 create announcement admin school broadcast">
+      <div class="uc-header">
+        <div class="uc-id-title">
+          <span class="uc-id">UC-07</span>
+          <h3 class="uc-title">Create School Announcement</h3>
+        </div>
+        <span class="actor-pill pill-admin">Admin</span>
+      </div>
+      <div class="uc-meta-bar">
+        <div class="uc-meta-field"><strong>Precondition:</strong> <span>Admin authenticated</span></div>
+        <div class="uc-meta-field"><strong>Trigger:</strong> <span>Admin taps "New Announcement"</span></div>
+      </div>
+      <div class="flow-title">Main Execution Flow</div>
+      <ol class="flow-steps">
+        <li class="flow-step">Admin enters announcement title, body text, and target audience (All, Parents, Teachers).</li>
+        <li class="flow-step">System stores entry into <code>announcements</code> table with <code>is_published = 1</code>.</li>
+        <li class="flow-step">Announcement immediately propagates to targeted user dashboards.</li>
+      </ol>
+      <div class="postcondition"><strong>Postcondition:</strong> Broadcast announcement published and accessible to selected user roles.</div>
+    </div>
+
+    <!-- UC-08 -->
+    <div class="uc-card" data-role="teacher" data-keywords="uc-08 view assigned classes teacher roster stream">
+      <div class="uc-header">
+        <div class="uc-id-title">
+          <span class="uc-id">UC-08</span>
+          <h3 class="uc-title">View Assigned Class Streams</h3>
+        </div>
+        <span class="actor-pill pill-teacher">Teacher</span>
+      </div>
+      <div class="uc-meta-bar">
+        <div class="uc-meta-field"><strong>Precondition:</strong> <span>Teacher authenticated</span></div>
+        <div class="uc-meta-field"><strong>Trigger:</strong> <span>Teacher opens "My Classes" menu</span></div>
+      </div>
+      <div class="flow-title">Main Execution Flow</div>
+      <ol class="flow-steps">
+        <li class="flow-step">App sends request to <code>/api/teacher/get_my_classes.php</code>.</li>
+        <li class="flow-step">Backend queries <code>teacher_classes</code> joined with <code>classes</code> table.</li>
+        <li class="flow-step">UI displays list of assigned streams, total enrolled students, and homeroom status.</li>
+      </ol>
+      <div class="postcondition"><strong>Postcondition:</strong> Teacher views allocated teaching classes and student rosters.</div>
+    </div>
+
+    <!-- UC-09 -->
+    <div class="uc-card" data-role="parent" data-keywords="uc-09 view child dashboard parent student performance overview">
+      <div class="uc-header">
+        <div class="uc-id-title">
+          <span class="uc-id">UC-09</span>
+          <h3 class="uc-title">Parent Views Child Dashboard</h3>
+        </div>
+        <span class="actor-pill pill-parent">Parent</span>
+      </div>
+      <div class="uc-meta-bar">
+        <div class="uc-meta-field"><strong>Precondition:</strong> <span>Parent logged in with linked student profile(s)</span></div>
+        <div class="uc-meta-field"><strong>Trigger:</strong> <span>App loads Parent Home screen</span></div>
+      </div>
+      <div class="flow-title">Main Execution Flow</div>
+      <ol class="flow-steps">
+        <li class="flow-step">App requests <code>/api/parent/dashboard.php</code> with parent JWT bearer token.</li>
+        <li class="flow-step">Backend fetches linked children via <code>parent_students</code> table.</li>
+        <li class="flow-step">Backend calculates overall attendance percentage, recent grades, and assigned homeroom teacher.</li>
+        <li class="flow-step">Parent Home screen renders dynamic child cards and recent school announcements.</li>
+      </ol>
+      <div class="postcondition"><strong>Postcondition:</strong> Parent has complete real-time visibility into child's current school standing.</div>
+    </div>
+
+    <!-- UC-10 -->
+    <div class="uc-card" data-role="parent" data-keywords="uc-10 view child attendance history parent log record roll call">
+      <div class="uc-header">
+        <div class="uc-id-title">
+          <span class="uc-id">UC-10</span>
+          <h3 class="uc-title">View Child Attendance History</h3>
+        </div>
+        <span class="actor-pill pill-parent">Parent</span>
+      </div>
+      <div class="uc-meta-bar">
+        <div class="uc-meta-field"><strong>Precondition:</strong> <span>Parent authenticated, child has attendance records</span></div>
+        <div class="uc-meta-field"><strong>Trigger:</strong> <span>Parent selects child and opens Attendance tab</span></div>
+      </div>
+      <div class="flow-title">Main Execution Flow</div>
+      <ol class="flow-steps">
+        <li class="flow-step">App requests <code>/api/parent/student_profile.php?student_id=X</code>.</li>
+        <li class="flow-step">System verifies parent authorization for target student ID.</li>
+        <li class="flow-step">Backend retrieves chronological attendance log (Date, Status, Teacher Remarks).</li>
+        <li class="flow-step">UI displays interactive attendance calendar/list with percentage badge.</li>
+      </ol>
+      <div class="postcondition"><strong>Postcondition:</strong> Parent views comprehensive attendance breakdown and absence counts.</div>
+    </div>
+
+    <!-- UC-11 -->
+    <div class="uc-card" data-role="parent" data-keywords="uc-11 view child academic report parent grades marks progress">
+      <div class="uc-header">
+        <div class="uc-id-title">
+          <span class="uc-id">UC-11</span>
+          <h3 class="uc-title">View Child Academic Report</h3>
+        </div>
+        <span class="actor-pill pill-parent">Parent</span>
+      </div>
+      <div class="uc-meta-bar">
+        <div class="uc-meta-field"><strong>Precondition:</strong> <span>Teacher has recorded progress entries</span></div>
+        <div class="uc-meta-field"><strong>Trigger:</strong> <span>Parent taps Academic Progress tab on child profile</span></div>
+      </div>
+      <div class="flow-title">Main Execution Flow</div>
+      <ol class="flow-steps">
+        <li class="flow-step">Backend retrieves <code>student_progress</code> records grouped by subject & term.</li>
+        <li class="flow-step">Each record displays assessment title, category, score, letter grade, and teacher remarks.</li>
+        <li class="flow-step">App computes and renders overall term average percentage.</li>
+      </ol>
+      <div class="postcondition"><strong>Postcondition:</strong> Parent gains transparent access to child's academic evaluations.</div>
+    </div>
+
+    <!-- UC-13 -->
+    <div class="uc-card" data-role="parent" data-keywords="uc-13 view announcements parent read broadcast notice">
+      <div class="uc-header">
+        <div class="uc-id-title">
+          <span class="uc-id">UC-13</span>
+          <h3 class="uc-title">View School Announcements</h3>
+        </div>
+        <span class="actor-pill pill-parent">Parent</span>
+      </div>
+      <div class="uc-meta-bar">
+        <div class="uc-meta-field"><strong>Precondition:</strong> <span>Parent authenticated</span></div>
+        <div class="uc-meta-field"><strong>Trigger:</strong> <span>Parent taps Announcements tab</span></div>
+      </div>
+      <div class="flow-title">Main Execution Flow</div>
+      <ol class="flow-steps">
+        <li class="flow-step">App requests published announcements targeting Parents or All Users.</li>
+        <li class="flow-step">UI displays sorted broadcast feed (Title, Date, Publisher, Body content).</li>
+      </ol>
+      <div class="postcondition"><strong>Postcondition:</strong> Parent stays informed of school circulars and events.</div>
+    </div>
+
+    <!-- UC-14 -->
+    <div class="uc-card" data-role="parent" data-keywords="uc-14 view student profile parent bio details student">
+      <div class="uc-header">
+        <div class="uc-id-title">
+          <span class="uc-id">UC-14</span>
+          <h3 class="uc-title">View Student Profile</h3>
+        </div>
+        <span class="actor-pill pill-parent">Parent</span>
+      </div>
+      <div class="uc-meta-bar">
+        <div class="uc-meta-field"><strong>Precondition:</strong> <span>Parent logged in</span></div>
+        <div class="uc-meta-field"><strong>Trigger:</strong> <span>Parent taps child profile card</span></div>
+      </div>
+      <div class="flow-title">Main Execution Flow</div>
+      <ol class="flow-steps">
+        <li class="flow-step">System fetches student biological & academic information.</li>
+        <li class="flow-step">Displays full name, admission number, DOB, assigned stream, homeroom teacher contact info.</li>
+      </ol>
+      <div class="postcondition"><strong>Postcondition:</strong> Full student profile and guardian link rendered cleanly.</div>
+    </div>
+
+    <!-- UC-15 -->
+    <div class="uc-card" data-role="system" data-keywords="uc-15 push notifications system notification alert automated">
+      <div class="uc-header">
+        <div class="uc-id-title">
+          <span class="uc-id">UC-15</span>
+          <h3 class="uc-title">Automated Event Notifications</h3>
+        </div>
+        <span class="actor-pill pill-system">System</span>
+      </div>
+      <div class="uc-meta-bar">
+        <div class="uc-meta-field"><strong>Trigger:</strong> <span>Absence marked, new mark posted, direct message received, or announcement created</span></div>
+      </div>
+      <div class="flow-title">Main Execution Flow</div>
+      <ol class="flow-steps">
+        <li class="flow-step">System detects trigger event in backend API controller.</li>
+        <li class="flow-step">System inserts row into <code>notifications</code> table for target user ID.</li>
+        <li class="flow-step">Mobile app displays badge counter on header notification bell icon.</li>
+        <li class="flow-step">User taps notification tab to view unread alerts and mark as read.</li>
+      </ol>
+      <div class="postcondition"><strong>Postcondition:</strong> Real-time alert delivered to target user account.</div>
+    </div>
+
+    <!-- UC-16 -->
+    <div class="uc-card" data-role="system" data-keywords="uc-16 user authentication login jwt token security bcrypt">
+      <div class="uc-header">
+        <div class="uc-id-title">
+          <span class="uc-id">UC-16</span>
+          <h3 class="uc-title">Secure User Authentication (JWT)</h3>
+        </div>
+        <span class="actor-pill pill-system">System</span>
+      </div>
+      <div class="uc-meta-bar">
+        <div class="uc-meta-field"><strong>Precondition:</strong> <span>Registered user credentials</span></div>
+        <div class="uc-meta-field"><strong>Trigger:</strong> <span>User submits email & password on Login screen</span></div>
+      </div>
+      <div class="flow-title">Main Execution Flow</div>
+      <ol class="flow-steps">
+        <li class="flow-step">App POSTs payload to <code>/api/auth/login.php</code>.</li>
+        <li class="flow-step">Backend verifies password against hashed value using PHP <code>password_verify()</code>.</li>
+        <li class="flow-step">Backend issues cryptographically signed JWT bearer token containing User ID, Role, and Expiry.</li>
+        <li class="flow-step">Mobile app stores token securely in Async Storage and attaches to <code>Authorization: Bearer</code> headers.</li>
+        <li class="flow-step">Backend <code>auth_middleware.php</code> intercepts and validates token on every subsequent endpoint call.</li>
+      </ol>
+      <div class="alt-flow"><strong>Alternative Flow (Invalid Password):</strong> System returns HTTP 401 "Invalid email or password"; user prompted to retry.</div>
+      <div class="postcondition"><strong>Postcondition:</strong> User session established securely without exposing plain passwords.</div>
+    </div>
+
+  </div>
+
+  <!-- Non-Functional Specs -->
+  <h2 class="section-title">Non-Functional System Requirements</h2>
+  <div class="nfr-grid">
+    <div class="nfr-card">
+      <div class="nfr-icon">🔒</div>
+      <div class="nfr-title">Security & Encryption</div>
+      <div class="nfr-desc">Bcrypt password hashing, JWT authorization header verification, PDO prepared statements preventing SQL injection attack vectors.</div>
+    </div>
+    <div class="nfr-card">
+      <div class="nfr-icon">⚡</div>
+      <div class="nfr-title">Performance Optimization</div>
+      <div class="nfr-desc">Indexed foreign keys, single optimized SQL aggregate queries for overview counters, lightweight JSON payloads.</div>
+    </div>
+    <div class="nfr-card">
+      <div class="nfr-icon">📱</div>
+      <div class="nfr-title">Cross-Platform Mobile</div>
+      <div class="nfr-desc">Expo React Native build running seamlessly across both iOS and Android smartphones with responsive layout scaling.</div>
+    </div>
+    <div class="nfr-card">
+      <div class="nfr-icon">💻</div>
+      <div class="nfr-title">Local Server Execution</div>
+      <div class="nfr-desc">Runs entirely on local XAMPP environment (Apache HTTP + MariaDB database) over local Wi-Fi intranet.</div>
+    </div>
+  </div>
+</div>
+
+<script>
+  function filterRole(role) {
+    // Update tab styling
+    document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+    event.target.classList.add('active');
+
+    // Filter cards
+    const cards = document.querySelectorAll('.uc-card');
+    cards.forEach(card => {
+      if (role === 'all' || card.getAttribute('data-role') === role) {
+        card.style.display = 'block';
+      } else {
+        card.style.display = 'none';
+      }
+    });
+  }
+
+  function searchUseCases() {
+    const query = document.getElementById('searchInput').value.toLowerCase();
+    const cards = document.querySelectorAll('.uc-card');
+
+    cards.forEach(card => {
+      const keywords = card.getAttribute('data-keywords') + ' ' + card.innerText.toLowerCase();
+      if (keywords.includes(query)) {
+        card.style.display = 'block';
+      } else {
+        card.style.display = 'none';
+      }
+    });
+  }
+</script>
+</body>
+</html>

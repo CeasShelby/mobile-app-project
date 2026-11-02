@@ -5,7 +5,8 @@
 // ============================================================
 
 import React, { useState, useEffect, useContext } from 'react';
-import { StyleSheet, Modal, View, TouchableOpacity, TextInput, ActivityIndicator, Alert, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
+import { StyleSheet, Modal, View, TouchableOpacity, TextInput, ActivityIndicator, Alert, ScrollView, KeyboardAvoidingView, Platform, Image } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AuthContext } from '@/context/AuthContext';
 import { updateUserProfile, changePassword } from '@/services/auth';
@@ -19,7 +20,7 @@ import { SymbolView } from 'expo-symbols';
 export function ProfileEditModal({ visible, onClose }) {
   const theme = useTheme();
   const { themeMode, setThemeMode } = useThemeContext();
-  const { user, refreshProfile } = useContext(AuthContext);
+  const { user, setUser, refreshProfile } = useContext(AuthContext);
 
   const [activeTab, setActiveTab] = useState('profile'); // 'profile' or 'security'
 
@@ -30,6 +31,7 @@ export function ProfileEditModal({ visible, onClose }) {
   const [address, setAddress] = useState('');
   const [qualification, setQualification] = useState('');
   const [specialization, setSpecialization] = useState('');
+  const [profilePicture, setProfilePicture] = useState('');
 
   // Password Form State
   const [currentPassword, setCurrentPassword] = useState('');
@@ -47,8 +49,38 @@ export function ProfileEditModal({ visible, onClose }) {
       setAddress(user.address || '');
       setQualification(user.qualification || '');
       setSpecialization(user.specialization || '');
+      setProfilePicture(user.profile_picture || '');
     }
   }, [user, visible]);
+
+  const handlePickImage = async () => {
+    try {
+      const permissionResult = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permissionResult.granted) {
+        Alert.alert('Permission Needed', 'Please allow gallery access to upload a profile picture.');
+        return;
+      }
+
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.6,
+        base64: true,
+      });
+
+      if (!result.canceled && result.assets && result.assets.length > 0) {
+        const asset = result.assets[0];
+        const formattedUri = asset.base64
+          ? `data:image/jpeg;base64,${asset.base64}`
+          : asset.uri;
+        setProfilePicture(formattedUri);
+      }
+    } catch (err) {
+      console.log('Image picker error:', err);
+      Alert.alert('Upload Error', 'Failed to pick image from gallery.');
+    }
+  };
 
   const handleSaveProfile = async () => {
     if (!fullName.trim()) {
@@ -65,9 +97,13 @@ export function ProfileEditModal({ visible, onClose }) {
         address: address.trim(),
         qualification: qualification.trim(),
         specialization: specialization.trim(),
+        profile_picture: profilePicture,
       };
 
-      await updateUserProfile(payload);
+      const updatedUser = await updateUserProfile(payload);
+      if (updatedUser) {
+        setUser(updatedUser);
+      }
       await refreshProfile();
 
       Alert.alert('Profile Saved', 'Your profile details have been updated successfully!');
@@ -116,7 +152,7 @@ export function ProfileEditModal({ visible, onClose }) {
   return (
     <Modal visible={visible} animationType="slide" transparent={false} onRequestClose={onClose}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
-        <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]}>
+        <SafeAreaView style={[styles.container, { backgroundColor: theme.surface }]}>
         {/* Header */}
         <View style={styles.headerBar}>
           <View style={styles.headerTitleRow}>
@@ -163,6 +199,29 @@ export function ProfileEditModal({ visible, onClose }) {
         <ScrollView contentContainerStyle={styles.scrollContent}>
           {activeTab === 'profile' ? (
             <ThemedView type="backgroundElement" style={styles.formCard}>
+              {/* Profile Picture Avatar Upload Section */}
+              <View style={styles.avatarUploadContainer}>
+                <View style={[styles.avatarCircle, { backgroundColor: '#14B8A6' }]}>
+                  {profilePicture ? (
+                    <Image source={{ uri: profilePicture }} style={styles.avatarImage} />
+                  ) : (
+                    <ThemedText style={styles.avatarInitialsText}>
+                      {(fullName || user?.full_name || 'U').substring(0, 2).toUpperCase()}
+                    </ThemedText>
+                  )}
+                </View>
+                <TouchableOpacity
+                  onPress={handlePickImage}
+                  activeOpacity={0.7}
+                  style={[styles.uploadPhotoBtn, { backgroundColor: '#14B8A61A', borderColor: '#14B8A6' }]}
+                >
+                  <SymbolView name="camera.fill" tintColor="#14B8A6" size={14} />
+                  <ThemedText style={{ color: '#14B8A6', fontWeight: 'bold', fontSize: 13 }}>
+                    {profilePicture ? 'Change Profile Picture' : 'Upload Profile Picture'}
+                  </ThemedText>
+                </TouchableOpacity>
+              </View>
+
               <ThemedText type="smallBold" style={styles.sectionTitle}>PERSONAL DETAILS</ThemedText>
 
               <View style={styles.fieldGroup}>
@@ -363,7 +422,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.three,
     paddingBottom: Spacing.two,
     borderBottomWidth: 1,
-    borderBottomColor: '#e2e8f01a',
+    borderBottomColor: '#E2E8F0',
   },
   headerTitleRow: {
     flexDirection: 'row',
@@ -400,7 +459,7 @@ const styles = StyleSheet.create({
     padding: Spacing.three,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#e2e8f01a',
+    borderColor: '#E2E8F0',
     gap: Spacing.two,
   },
   sectionTitle: {
@@ -435,5 +494,43 @@ const styles = StyleSheet.create({
     color: '#ffffff',
     fontWeight: 'bold',
     fontSize: 14,
+  },
+  avatarUploadContainer: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginVertical: Spacing.two,
+    gap: Spacing.two,
+  },
+  avatarCircle: {
+    width: 84,
+    height: 84,
+    borderRadius: 42,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.15,
+    shadowRadius: 6,
+    elevation: 3,
+  },
+  avatarImage: {
+    width: 84,
+    height: 84,
+    borderRadius: 42,
+  },
+  avatarInitialsText: {
+    color: '#ffffff',
+    fontWeight: 'bold',
+    fontSize: 28,
+  },
+  uploadPhotoBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: Spacing.three,
+    paddingVertical: 8,
+    borderRadius: 20,
+    borderWidth: 1,
   },
 });

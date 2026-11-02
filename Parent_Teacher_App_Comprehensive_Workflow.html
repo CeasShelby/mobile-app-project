@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Comprehensive System Workflow - Parent-Teacher App</title>
+  <style>
+    :root {
+      --primary: #1e3a8a;
+      --primary-light: #2563eb;
+      --secondary: #0284c7;
+      --bg: #0f172a;
+      --card-bg: #1e293b;
+      --text: #f8fafc;
+      --text-sub: #94a3b8;
+      --border: #334155;
+      
+      --admin-color: #3b82f6;
+      --teacher-color: #10b981;
+      --parent-color: #a855f7;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      padding: 2rem;
+    }
+
+    .container {
+      max-width: 1150px;
+      margin: 0 auto;
+    }
+
+    /* Top Download Action Bar */
+    .download-bar {
+      background: linear-gradient(135deg, #1e3a8a 0%, #0284c7 100%);
+      border-radius: 12px;
+      padding: 1.25rem 2rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 2rem;
+      box-shadow: 0 8px 25px rgba(0,0,0,0.5);
+    }
+
+    .download-info h2 {
+      font-size: 1.3rem;
+      color: white;
+    }
+
+    .download-info p {
+      font-size: 0.88rem;
+      color: #bae6fd;
+    }
+
+    .download-btn {
+      background: white;
+      color: #0369a1;
+      border: none;
+      padding: 12px 24px;
+      border-radius: 8px;
+      font-weight: 800;
+      font-size: 1rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+      transition: transform 0.2s, background-color 0.2s;
+    }
+
+    .download-btn:hover {
+      background: #f0f9ff;
+      transform: translateY(-2px);
+    }
+
+    /* Header */
+    header {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 2.5rem;
+      margin-bottom: 2.5rem;
+    }
+
+    .header-badge {
+      display: inline-block;
+      background: rgba(37, 99, 235, 0.2);
+      color: #60a5fa;
+      border: 1px solid #3b82f6;
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      margin-bottom: 1rem;
+    }
+
+    h1 {
+      font-size: 2.4rem;
+      color: #ffffff;
+      margin-bottom: 0.5rem;
+    }
+
+    .subtitle {
+      color: var(--text-sub);
+      font-size: 1.1rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .meta-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 1rem;
+      border-top: 1px solid var(--border);
+      padding-top: 1.5rem;
+    }
+
+    .meta-item span {
+      display: block;
+      font-size: 0.8rem;
+      color: var(--text-sub);
+      text-transform: uppercase;
+    }
+
+    .meta-item strong {
+      font-size: 0.95rem;
+      color: #e2e8f0;
+    }
+
+    /* Phase Workflow Card */
+    .phase-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 2rem;
+      margin-bottom: 2.5rem;
+    }
+
+    .phase-header {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+      padding-bottom: 1rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .phase-number {
+      background: var(--primary-light);
+      color: white;
+      font-weight: 800;
+      font-size: 1.1rem;
+      width: 42px;
+      height: 42px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .phase-title {
+      font-size: 1.4rem;
+      font-weight: 700;
+      color: #f1f5f9;
+    }
+
+    .role-badge {
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      margin-left: auto;
+    }
+
+    .role-admin { background: rgba(59, 130, 246, 0.15); color: var(--admin-color); border: 1px solid rgba(59,130,246,0.3); }
+    .role-teacher { background: rgba(16, 185, 129, 0.15); color: var(--teacher-color); border: 1px solid rgba(16,185,129,0.3); }
+    .role-parent { background: rgba(168, 85, 247, 0.15); color: var(--parent-color); border: 1px solid rgba(168,85,247,0.3); }
+
+    /* Flow Step Pipeline */
+    .flow-pipeline {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .step-box {
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.25rem;
+      position: relative;
+    }
+
+    .step-box-num {
+      font-size: 0.75rem;
+      font-weight: 800;
+      color: var(--primary-light);
+      text-transform: uppercase;
+      margin-bottom: 0.5rem;
+    }
+
+    .step-box-title {
+      font-size: 1rem;
+      font-weight: 700;
+      color: #ffffff;
+      margin-bottom: 0.5rem;
+    }
+
+    .step-box-desc {
+      font-size: 0.85rem;
+      color: var(--text-sub);
+    }
+
+    .tech-note {
+      background: rgba(37, 99, 235, 0.1);
+      border-left: 3px solid var(--primary-light);
+      padding: 0.85rem 1rem;
+      border-radius: 0 8px 8px 0;
+      font-size: 0.88rem;
+      color: #93c5fd;
+      margin-top: 1rem;
+    }
+
+    .tech-note strong {
+      color: #60a5fa;
+    }
+
+    /* Print Styles */
+    @media print {
+      body {
+        background: white !important;
+        color: black !important;
+        padding: 0 !important;
+      }
+      .download-bar {
+        display: none !important;
+      }
+      header, .phase-card, .step-box {
+        background: white !important;
+        color: black !important;
+        border: 1px solid #ccc !important;
+        box-shadow: none !important;
+        page-break-inside: avoid;
+      }
+      h1, .phase-title, .step-box-title {
+        color: black !important;
+      }
+      .subtitle, .step-box-desc, .meta-item strong {
+        color: #333 !important;
+      }
+      .step-box {
+        background: #f8fafc !important;
+      }
+      .tech-note {
+        background: #eff6ff !important;
+        color: #1e40af !important;
+        border-left-color: #2563eb !important;
+      }
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+
+  <!-- Download Bar -->
+  <div class="download-bar">
+    <div class="download-info">
+      <h2>📄 End-to-End System Workflow Documentation</h2>
+      <p>Download or print this comprehensive workflow guide for your academic project defense.</p>
+    </div>
+    <button class="download-btn" onclick="window.print()">
+      <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+      Save as PDF / Download
+    </button>
+  </div>
+
+  <!-- Header -->
+  <header>
+    <span class="header-badge">Academic Defense System Specification</span>
+    <h1>Parent–Teacher Communication Mobile App</h1>
+    <div class="subtitle">Complete System Data & Operational Workflow Specification</div>
+
+    <div class="meta-grid">
+      <div class="meta-item">
+        <span>Application Architecture</span>
+        <strong>React Native Expo Mobile Frontend + PHP PDO MySQL Backend</strong>
+      </div>
+      <div class="meta-item">
+        <span>Deployment Setup</span>
+        <strong>Local Intranet Environment (XAMPP Apache + MariaDB)</strong>
+      </div>
+      <div class="meta-item">
+        <span>User Roles</span>
+        <strong>School Admin, Class Teacher, Parent / Guardian</strong>
+      </div>
+      <div class="meta-item">
+        <span>Security Protocol</span>
+        <strong>JSON Web Token (JWT) + Bcrypt Password Hashing</strong>
+      </div>
+    </div>
+  </header>
+
+  <!-- PHASE 1: ADMIN ONBOARDING WORKFLOW -->
+  <div class="phase-card">
+    <div class="phase-header">
+      <div class="phase-number">01</div>
+      <div class="phase-title">System Onboarding & Initial Setup Workflow</div>
+      <span class="role-badge role-admin">Admin Role</span>
+    </div>
+
+    <div class="flow-pipeline">
+      <div class="step-box">
+        <div class="step-box-num">Step 1.1</div>
+        <div class="step-box-title">Admin Authentication</div>
+        <div class="step-box-desc">Admin logs in using email & password. Backend validates bcrypt hash and issues JWT bearer token.</div>
+      </div>
+      <div class="step-box">
+        <div class="step-box-num">Step 1.2</div>
+        <div class="step-box-title">Academic Year Setup</div>
+        <div class="step-box-desc">Admin defines current academic year and active term (e.g. 2026 Term 1) in <code>academic_periods</code>.</div>
+      </div>
+      <div class="step-box">
+        <div class="step-box-num">Step 1.3</div>
+        <div class="step-box-title">Class & Stream Creation</div>
+        <div class="step-box-desc">Admin sets up school class streams (e.g. Senior 1 East, Senior 3 Science) in <code>classes</code> table.</div>
+      </div>
+      <div class="step-box">
+        <div class="step-box-num">Step 1.4</div>
+        <div class="step-box-title">User Registration</div>
+        <div class="step-box-desc">Admin registers teachers, parents, and students. System creates linked database records across relational tables.</div>
+      </div>
+    </div>
+
+    <div class="tech-note">
+      <strong>Backend Execution:</strong> Uses SQL transactions across <code>users</code>, <code>teachers</code>, <code>parents</code>, <code>students</code>, and <code>parent_students</code> to maintain strict relational integrity.
+    </div>
+  </div>
+
+  <!-- PHASE 2: DAILY ROLL CALL ATTENDANCE WORKFLOW -->
+  <div class="phase-card">
+    <div class="phase-header">
+      <div class="phase-number">02</div>
+      <div class="phase-title">Daily Attendance Roll Call Workflow</div>
+      <span class="role-badge role-teacher">Teacher & System Role</span>
+    </div>
+
+    <div class="flow-pipeline">
+      <div class="step-box">
+        <div class="step-box-num">Step 2.1</div>
+        <div class="step-box-title">Select Class Stream</div>
+        <div class="step-box-desc">Teacher opens Attendance tab on mobile app and selects assigned class stream.</div>
+      </div>
+      <div class="step-box">
+        <div class="step-box-num">Step 2.2</div>
+        <div class="step-box-title">Fetch Student Roster</div>
+        <div class="step-box-desc">App sends GET request to <code>/api/teacher/get_my_classes.php</code> to populate student list.</div>
+      </div>
+      <div class="step-box">
+        <div class="step-box-num">Step 2.3</div>
+        <div class="step-box-title">Mark Status & Submit</div>
+        <div class="step-box-desc">Teacher marks Present, Absent, Late, or Excused for each student and taps "Submit Roll Call".</div>
+      </div>
+      <div class="step-box">
+        <div class="step-box-num">Step 2.4</div>
+        <div class="step-box-title">Automated Absence Alerts</div>
+        <div class="step-box-desc">Backend saves records to <code>attendance</code> table and triggers instant alerts for parents of absent students.</div>
+      </div>
+    </div>
+
+    <div class="tech-note">
+      <strong>Idempotency Enforcement:</strong> If roll call is resubmitted on the same date, backend uses <code>ON DUPLICATE KEY UPDATE</code> to update existing records cleanly.
+    </div>
+  </div>
+
+  <!-- PHASE 3: ACADEMIC EVALUATION & GRADING WORKFLOW -->
+  <div class="phase-card">
+    <div class="phase-header">
+      <div class="phase-number">03</div>
+      <div class="phase-title">Academic Evaluation & Grading Workflow</div>
+      <span class="role-badge role-teacher">Teacher & Parent Role</span>
+    </div>
+
+    <div class="flow-pipeline">
+      <div class="step-box">
+        <div class="step-box-num">Step 3.1</div>
+        <div class="step-box-title">Create Assessment</div>
+        <div class="step-box-desc">Teacher creates exam, quiz, or project under subject in <code>assessments</code> table.</div>
+      </div>
+      <div class="step-box">
+        <div class="step-box-num">Step 3.2</div>
+        <div class="step-box-title">Record Marks & Grades</div>
+        <div class="step-box-desc">Teacher enters student marks obtained, total marks, letter grade, and evaluative comments.</div>
+      </div>
+      <div class="step-box">
+        <div class="step-box-num">Step 3.3</div>
+        <div class="step-box-title">Database Propagation</div>
+        <div class="step-box-desc">Backend saves entry into <code>student_progress</code> and links to student ID and teacher ID.</div>
+      </div>
+      <div class="step-box">
+        <div class="step-box-num">Step 3.4</div>
+        <div class="step-box-title">Parent Report Card Refresh</div>
+        <div class="step-box-desc">Parent opens Child Dashboard — app calculates overall term average and updates progress report card.</div>
+      </div>
+    </div>
+
+    <div class="tech-note">
+      <strong>Data Aggregation:</strong> SQL <code>AVG()</code> and single-query joins compute live student performance without hardcoding static values.
+    </div>
+  </div>
+
+  <!-- PHASE 4: DIRECT TWO-WAY MESSAGING WORKFLOW -->
+  <div class="phase-card">
+    <div class="phase-header">
+      <div class="phase-number">04</div>
+      <div class="phase-title">Teacher ↔ Parent Direct Messaging Workflow</div>
+      <span class="role-badge role-parent">Teacher & Parent Role</span>
+    </div>
+
+    <div class="flow-pipeline">
+      <div class="step-box">
+        <div class="step-box-num">Step 4.1</div>
+        <div class="step-box-title">Open Contacts List</div>
+        <div class="step-box-desc">User opens Chat tab. Parent sees linked child's teachers; Teacher sees linked student parents.</div>
+      </div>
+      <div class="step-box">
+        <div class="step-box-num">Step 4.2</div>
+        <div class="step-box-title">Initiate Thread</div>
+        <div class="step-box-desc">Selecting contact loads existing thread or creates new conversation row in <code>conversations</code> table.</div>
+      </div>
+      <div class="step-box">
+        <div class="step-box-num">Step 4.3</div>
+        <div class="step-box-title">Send & Store Message</div>
+        <div class="step-box-desc">User types message and taps Send. POST request stores message in <code>messages</code> table with <code>is_read = 0</code>.</div>
+      </div>
+      <div class="step-box">
+        <div class="step-box-num">Step 4.4</div>
+        <div class="step-box-title">Unread Badge & Read Receipt</div>
+        <div class="step-box-desc">Recipient sees unread badge. Opening conversation updates status to <code>is_read = 1</code> with timestamp.</div>
+      </div>
+    </div>
+
+    <div class="tech-note">
+      <strong>Real-time Polling:</strong> Frontend pulls fresh chat history via optimized GET requests attached with user JWT authentication header.
+    </div>
+  </div>
+
+  <!-- PHASE 5: SCHOOL ANNOUNCEMENTS WORKFLOW -->
+  <div class="phase-card">
+    <div class="phase-header">
+      <div class="phase-number">05</div>
+      <div class="phase-title">School Announcement Broadcast Workflow</div>
+      <span class="role-badge role-admin">Admin & All Roles</span>
+    </div>
+
+    <div class="flow-pipeline">
+      <div class="step-box">
+        <div class="step-box-num">Step 5.1</div>
+        <div class="step-box-title">Draft Announcement</div>
+        <div class="step-box-desc">Admin writes circular title, body content, and selects target audience (All Users, Parents, or Teachers).</div>
+      </div>
+      <div class="step-box">
+        <div class="step-box-num">Step 5.2</div>
+        <div class="step-box-title">Publish to Database</div>
+        <div class="step-box-desc">Backend inserts record into <code>announcements</code> with <code>is_published = 1</code>.</div>
+      </div>
+      <div class="step-box">
+        <div class="step-box-num">Step 5.3</div>
+        <div class="step-box-title">Dashboard Propagation</div>
+        <div class="step-box-desc">Target users receive announcement broadcast card immediately on their mobile home dashboard.</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+</body>
+</html>

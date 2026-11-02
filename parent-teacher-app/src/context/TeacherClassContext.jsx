@@ -33,7 +33,10 @@ export const TeacherClassProvider = ({ children }) => {
       });
 
       if (response.ok) {
-        const data = await response.json();
+        const json = await response.json();
+        // The backend wraps results as { success, message, data: [...] } (sendSuccess()).
+        // Accept both the wrapped shape and a bare array so either backend style works.
+        const data = Array.isArray(json) ? json : json?.data;
         if (Array.isArray(data) && data.length > 0) {
           setClasses(data);
           // Preserve currently selected class if still valid, otherwise default to first class

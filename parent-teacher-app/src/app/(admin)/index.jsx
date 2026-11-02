@@ -1,6 +1,25 @@
+// ============================================================
+// Admin Dashboard – Premium Design Hub
+// Brand: Teal #14B8A6, Violet #6366F1, Amber #F59E0B, Blue #3B82F6
+// Design: White floating cards, circular icon badges, stream accordion
+// ============================================================
+
 import React, { useContext, useState, useEffect, useCallback } from 'react';
-import { StyleSheet, ScrollView, TouchableOpacity, View, ActivityIndicator, Modal, TextInput, Alert, KeyboardAvoidingView, Platform, RefreshControl } from 'react-native';
-import { useFocusEffect } from 'expo-router';
+import {
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
+  View,
+  ActivityIndicator,
+  Modal,
+  TextInput,
+  Alert,
+  KeyboardAvoidingView,
+  Platform,
+  RefreshControl,
+  Image,
+} from 'react-native';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { AuthContext } from '@/context/AuthContext';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -8,13 +27,10 @@ import { useTheme } from '@/hooks/use-theme';
 import { Spacing } from '@/constants/theme';
 import { API_URL } from '@/constants/api';
 import { SymbolView } from 'expo-symbols';
-
 import { useSync } from '@/context/SyncContext';
-import { useRouter } from 'expo-router';
 import { NotificationCenterModal } from '@/components/NotificationCenterModal';
 import { ProfileEditModal } from '@/components/ProfileEditModal';
 import { CustomLoader } from '@/components/CustomLoader';
-import { ActionMenuModal } from '@/components/ActionMenuModal';
 import { QuickActionGrid } from '@/components/QuickActionGrid';
 
 export default function AdminDashboard() {
@@ -22,6 +38,7 @@ export default function AdminDashboard() {
   const { unreadCounts } = useSync();
   const router = useRouter();
   const theme = useTheme();
+
   const [metrics, setMetrics] = useState({
     total_classes: 0,
     total_students: 0,
@@ -29,6 +46,7 @@ export default function AdminDashboard() {
     total_parents: 0,
     total_staff: 0,
   });
+
   const [classesList, setClassesList] = useState([]);
   const [teachersList, setTeachersList] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -37,8 +55,9 @@ export default function AdminDashboard() {
   const [showNotifModal, setShowNotifModal] = useState(false);
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [expandedClassId, setExpandedClassId] = useState(null);
 
-  // Form State
+  // Form State for creating stream
   const [className, setClassName] = useState('');
   const [classLevel, setClassLevel] = useState("O'Level (S1-S4)");
   const [academicYear, setAcademicYear] = useState('2026');
@@ -56,17 +75,15 @@ export default function AdminDashboard() {
   ];
 
   const fetchOverview = async (isManualRefresh = false) => {
-    if (!token) {
-      console.log('[Dashboard] No token yet, skipping fetch');
-      return;
-    }
+    if (!token) return;
     try {
       if (isManualRefresh) setRefreshing(true);
       else if (classesList.length === 0) setLoading(true);
 
-      console.log('[Dashboard] Fetching from:', API_URL);
-
-      const authHeader = { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' };
+      const authHeader = {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      };
 
       const [oRes, cRes, tRes] = await Promise.all([
         fetch(`${API_URL}/admin/get_overview.php`, { headers: authHeader }),
@@ -74,55 +91,45 @@ export default function AdminDashboard() {
         fetch(`${API_URL}/admin/manage_teachers.php`, { headers: authHeader }),
       ]);
 
-      console.log('[Dashboard] overview status:', oRes.status);
-      console.log('[Dashboard] classes status:', cRes.status);
-      console.log('[Dashboard] teachers status:', tRes.status);
-
       const oText = await oRes.text();
-      console.log('[Dashboard] overview raw:', oText);
-      const oData = JSON.parse(oText);
-      if (oData && oData.metrics) {
-        setMetrics(oData.metrics);
-      } else {
-        console.log('[Dashboard] No metrics key in response:', oData);
-      }
+      try {
+        const oData = JSON.parse(oText);
+        if (oData && oData.metrics) setMetrics(oData.metrics);
+      } catch (e) {}
 
       const cText = await cRes.text();
-      console.log('[Dashboard] classes raw:', cText.substring(0, 200));
-      const cData = JSON.parse(cText);
-      if (Array.isArray(cData)) setClassesList(cData);
+      try {
+        const cData = JSON.parse(cText);
+        if (Array.isArray(cData)) setClassesList(cData);
+      } catch (e) {}
 
       const tText = await tRes.text();
-      const tData = JSON.parse(tText);
-      if (Array.isArray(tData)) setTeachersList(tData);
-
+      try {
+        const tData = JSON.parse(tText);
+        if (Array.isArray(tData)) setTeachersList(tData);
+      } catch (e) {}
     } catch (err) {
-      console.log('[Dashboard] Fetch error:', err.message);
+      console.log('[Admin Dashboard] Fetch error:', err.message);
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
   };
 
-  // Re-fetch every time this screen comes into focus
   useFocusEffect(
     useCallback(() => {
       fetchOverview();
     }, [token])
   );
 
-  // ALSO watch token separately: if token was null on first mount but loaded after,
-  // this useEffect triggers a re-fetch automatically without requiring screen re-focus
   useEffect(() => {
-    if (token) {
-      fetchOverview();
-    }
+    if (token) fetchOverview();
   }, [token]);
 
   const handleDeleteClass = (classObj) => {
     Alert.alert(
       'Delete Class Stream',
-      `Are you sure you want to delete ${classObj.class_name}?`,
+      `Are you sure you want to remove ${classObj.class_name}?`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -132,7 +139,7 @@ export default function AdminDashboard() {
             try {
               const res = await fetch(`${API_URL}/admin/manage_classes.php?id=${classObj.id}`, {
                 method: 'DELETE',
-                headers: { 'Authorization': `Bearer ${token}` },
+                headers: { Authorization: `Bearer ${token}` },
               });
               const data = await res.json();
               if (res.ok && data.success) {
@@ -169,18 +176,17 @@ export default function AdminDashboard() {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`,
+          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify(payload),
       });
 
       const data = await response.json();
-
       if (!response.ok) {
         throw new Error(data.error || 'Failed to create class');
       }
 
-      Alert.alert('Class Created', `Ugandan secondary stream "${className}" created successfully!`);
+      Alert.alert('Stream Created', `Class stream "${className}" created successfully!`);
       setModalVisible(false);
       setClassName('');
       setSelectedTeacher(null);
@@ -192,8 +198,6 @@ export default function AdminDashboard() {
     }
   };
 
-  const [expandedClassId, setExpandedClassId] = useState(null);
-
   const toggleExpandClass = (id) => {
     setExpandedClassId((prev) => (prev === id ? null : id));
   };
@@ -201,68 +205,87 @@ export default function AdminDashboard() {
   return (
     <ScrollView
       style={[styles.scrollView, { backgroundColor: theme.background }]}
+      showsVerticalScrollIndicator={false}
       refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={() => fetchOverview(true)} tintColor="#14B8A6" />
+        <RefreshControl
+          refreshing={refreshing}
+          onRefresh={() => fetchOverview(true)}
+          tintColor="#14B8A6"
+        />
       }
     >
       <View style={styles.container}>
-        <ThemedView type="backgroundElement" style={[styles.heroCard, { borderColor: '#14B8A633', borderWidth: 1 }]}>
-          <View style={styles.heroRow}>
-            <View style={{ flex: 1 }}>
-              <ThemedText type="small" style={{ color: '#14B8A6', fontWeight: 'bold' }}>LOG CONTROL CENTRE</ThemedText>
-              <ThemedText type="subtitle" style={styles.adminName}>{user?.full_name}</ThemedText>
-              <ThemedText type="small" themeColor="textSecondary" style={styles.statusTag}>
-                Role: System Administrator (Active)
-              </ThemedText>
+        {/* Hero Card */}
+        <ThemedView type="backgroundElement" style={styles.heroCard}>
+          <View style={styles.heroTopRow}>
+            <View style={styles.brandRow}>
+              <Image
+                source={require('@/assets/images/app-logo.png')}
+                style={{ width: 38, height: 38, borderRadius: 10 }}
+                resizeMode="contain"
+              />
+              <View style={[styles.portalTagPill, { backgroundColor: '#14B8A615' }]}>
+                <ThemedText style={[styles.portalTagText, { color: '#14B8A6' }]}>
+                  Admin Hub
+                </ThemedText>
+              </View>
             </View>
 
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.two }}>
+            <View style={styles.heroActionsRow}>
               <TouchableOpacity
                 onPress={() => setShowProfileModal(true)}
-                style={[styles.logoutButton, { backgroundColor: theme.backgroundSelected }]}
+                style={[styles.heroIconBtn, { backgroundColor: theme.backgroundSelected }]}
                 activeOpacity={0.7}
               >
-                <SymbolView tintColor="#8B5CF6" name="person.crop.circle" size={20} />
+                <SymbolView tintColor="#14B8A6" name="person.crop.circle" size={18} />
               </TouchableOpacity>
 
               <TouchableOpacity
                 onPress={() => setShowNotifModal(true)}
-                style={[styles.logoutButton, { backgroundColor: theme.backgroundSelected, position: 'relative' }]}
+                style={[styles.heroIconBtn, { backgroundColor: theme.backgroundSelected }]}
                 activeOpacity={0.7}
               >
-                <SymbolView tintColor="#14B8A6" name="bell.fill" size={20} />
+                <SymbolView tintColor="#14B8A6" name="bell.fill" size={18} />
                 {unreadCounts?.total_unread > 0 && (
-                  <View style={{
-                    position: 'absolute',
-                    top: -4,
-                    right: -4,
-                    backgroundColor: '#FF3B30',
-                    minWidth: 20,
-                    height: 20,
-                    borderRadius: 10,
-                    justifyContent: 'center',
-                    alignItems: 'center',
-                    paddingHorizontal: 4,
-                    borderWidth: 0,
-                  }}>
-                    <ThemedText style={{ color: '#ffffff', fontSize: 10, fontWeight: '800', textAlign: 'center', includeFontPadding: false }}>
-                      {unreadCounts.total_unread}
+                  <View style={styles.heroBadgeDot}>
+                    <ThemedText style={styles.heroBadgeText}>
+                      {unreadCounts.total_unread > 99 ? '99+' : unreadCounts.total_unread}
                     </ThemedText>
                   </View>
                 )}
               </TouchableOpacity>
 
-              <TouchableOpacity onPress={logout} style={styles.logoutButton}>
-                <SymbolView tintColor="#FF3B30" name="power" size={20} />
+              <TouchableOpacity
+                onPress={logout}
+                style={[styles.heroIconBtn, { backgroundColor: '#FF3B3012' }]}
+                activeOpacity={0.7}
+              >
+                <SymbolView tintColor="#FF3B30" name="power" size={18} />
               </TouchableOpacity>
             </View>
           </View>
+
+          <View style={styles.heroGreetingBox}>
+            <ThemedText style={styles.heroGreetingLabel}>Welcome Back,</ThemedText>
+            <ThemedText style={styles.adminName}>
+              {user?.full_name || 'System Administrator'}
+            </ThemedText>
+            <ThemedText style={styles.statusTag}>
+              Campus Administration & Database Controller
+            </ThemedText>
+          </View>
         </ThemedView>
 
-        <NotificationCenterModal visible={showNotifModal} onClose={() => setShowNotifModal(false)} />
-        <ProfileEditModal visible={showProfileModal} onClose={() => setShowProfileModal(false)} />
+        <NotificationCenterModal
+          visible={showNotifModal}
+          onClose={() => setShowNotifModal(false)}
+        />
+        <ProfileEditModal
+          visible={showProfileModal}
+          onClose={() => setShowProfileModal(false)}
+        />
 
-        {/* Admin Management & Rapid Action Tools */}
+        {/* Rapid Administration Tools */}
         <QuickActionGrid
           sectionTitle="Rapid Administration Tools"
           sectionIcon="shield.fill"
@@ -270,19 +293,19 @@ export default function AdminDashboard() {
             {
               title: 'Student Roster',
               icon: 'graduationcap.fill',
-              color: '#5383EC',
+              color: '#3B82F6',
               onPress: () => router.push('/(admin)/students'),
             },
             {
               title: 'Staff Directory',
               icon: 'person.badge.key',
-              color: '#8B5CF6',
+              color: '#6366F1',
               onPress: () => router.push('/(admin)/teachers'),
             },
             {
               title: 'Parent Portal',
               icon: 'person.2.fill',
-              color: '#FF9500',
+              color: '#F59E0B',
               onPress: () => router.push('/(admin)/parents'),
             },
             {
@@ -307,13 +330,14 @@ export default function AdminDashboard() {
           ]}
         />
 
+        {/* System Metrics Cards */}
         <View style={styles.sectionHeaderRow}>
-          <View style={{ flex: 1, paddingRight: Spacing.two }}>
-            <ThemedText type="smallBold" style={[styles.sectionHeader, { color: '#14B8A6' }]} numberOfLines={1}>
-              SYSTEM METRICS (LIVE DATABASE)
-            </ThemedText>
-          </View>
-          <TouchableOpacity style={[styles.createClassBtn, { backgroundColor: '#14B8A6' }]} onPress={() => setModalVisible(true)} activeOpacity={0.8}>
+          <ThemedText style={styles.sectionHeaderTitle}>SYSTEM METRICS</ThemedText>
+          <TouchableOpacity
+            style={[styles.createClassBtn, { backgroundColor: '#14B8A6' }]}
+            onPress={() => setModalVisible(true)}
+            activeOpacity={0.8}
+          >
             <SymbolView tintColor="#ffffff" name="plus.circle.fill" size={14} />
             <ThemedText style={styles.createClassBtnText}>New Stream</ThemedText>
           </TouchableOpacity>
@@ -322,78 +346,121 @@ export default function AdminDashboard() {
         {loading ? (
           <CustomLoader message="Syncing system metrics..." />
         ) : (
-          <>
-            <View style={styles.grid}>
-              <ThemedView type="backgroundElement" style={[styles.gridCard, { borderColor: '#14B8A633', borderWidth: 1 }]}>
-                <SymbolView tintColor="#14B8A6" name="rectangle.3.group.fill" size={22} />
-                <ThemedText type="title" style={{ color: '#14B8A6' }}>{metrics.total_classes}</ThemedText>
-                <ThemedText type="small" themeColor="textSecondary">Classes</ThemedText>
-              </ThemedView>
+          <View style={styles.statsGrid}>
+            <ThemedView type="backgroundElement" style={styles.statCard}>
+              <View style={[styles.statIconCircle, { backgroundColor: '#14B8A615' }]}>
+                <SymbolView tintColor="#14B8A6" name="rectangle.3.group.fill" size={20} />
+              </View>
+              <ThemedText style={[styles.statValue, { color: '#14B8A6' }]}>
+                {metrics.total_classes}
+              </ThemedText>
+              <ThemedText style={styles.statLabel}>Streams</ThemedText>
+            </ThemedView>
 
-              <ThemedView type="backgroundElement" style={[styles.gridCard, { borderColor: '#8B5CF633', borderWidth: 1 }]}>
-                <SymbolView tintColor="#8B5CF6" name="person.badge.key" size={22} />
-                <ThemedText type="title" style={{ color: '#8B5CF6' }}>{metrics.total_teachers}</ThemedText>
-                <ThemedText type="small" themeColor="textSecondary">Teachers</ThemedText>
-              </ThemedView>
-            </View>
+            <ThemedView type="backgroundElement" style={styles.statCard}>
+              <View style={[styles.statIconCircle, { backgroundColor: '#6366F115' }]}>
+                <SymbolView tintColor="#6366F1" name="person.badge.key" size={20} />
+              </View>
+              <ThemedText style={[styles.statValue, { color: '#6366F1' }]}>
+                {metrics.total_teachers}
+              </ThemedText>
+              <ThemedText style={styles.statLabel}>Teachers</ThemedText>
+            </ThemedView>
 
-            <View style={styles.grid}>
-              <ThemedView type="backgroundElement" style={[styles.gridCard, { borderColor: '#F59E0B33', borderWidth: 1 }]}>
-                <SymbolView tintColor="#F59E0B" name="person.2.fill" size={22} />
-                <ThemedText type="title" style={{ color: '#F59E0B' }}>{metrics.total_parents}</ThemedText>
-                <ThemedText type="small" themeColor="textSecondary">Parents</ThemedText>
-              </ThemedView>
+            <ThemedView type="backgroundElement" style={styles.statCard}>
+              <View style={[styles.statIconCircle, { backgroundColor: '#F59E0B15' }]}>
+                <SymbolView tintColor="#F59E0B" name="person.2.fill" size={20} />
+              </View>
+              <ThemedText style={[styles.statValue, { color: '#F59E0B' }]}>
+                {metrics.total_parents}
+              </ThemedText>
+              <ThemedText style={styles.statLabel}>Parents</ThemedText>
+            </ThemedView>
 
-              <ThemedView type="backgroundElement" style={[styles.gridCard, { borderColor: '#3B82F633', borderWidth: 1 }]}>
-                <SymbolView tintColor="#3B82F6" name="graduationcap.fill" size={22} />
-                <ThemedText type="title" style={{ color: '#3B82F6' }}>{metrics.total_students}</ThemedText>
-                <ThemedText type="small" themeColor="textSecondary">Students</ThemedText>
-              </ThemedView>
-            </View>
-          </>
+            <ThemedView type="backgroundElement" style={styles.statCard}>
+              <View style={[styles.statIconCircle, { backgroundColor: '#3B82F615' }]}>
+                <SymbolView tintColor="#3B82F6" name="graduationcap.fill" size={20} />
+              </View>
+              <ThemedText style={[styles.statValue, { color: '#3B82F6' }]}>
+                {metrics.total_students}
+              </ThemedText>
+              <ThemedText style={styles.statLabel}>Students</ThemedText>
+            </ThemedView>
+          </View>
         )}
 
-        <ThemedText type="smallBold" style={[styles.sectionHeader, { color: '#8B5CF6' }]}>REGISTERED CLASS STREAMS (CLICK TO OPEN)</ThemedText>
-        
+        {/* Registered Class Streams */}
+        <View style={styles.sectionHeaderRow}>
+          <ThemedText style={styles.sectionHeaderTitle}>REGISTERED CLASS STREAMS</ThemedText>
+          <ThemedText type="small" style={{ color: '#64748B', fontWeight: '700' }}>
+            {classesList.length} Active
+          </ThemedText>
+        </View>
+
         {classesList.length === 0 ? (
           <ThemedView type="backgroundElement" style={styles.alertCard}>
-            <ThemedText type="small" themeColor="textSecondary">No classes registered. Tap "+ New Stream" above.</ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              No classes registered. Tap "+ New Stream" above to create one.
+            </ThemedText>
           </ThemedView>
         ) : (
           classesList.map((c) => {
             const isExpanded = expandedClassId === c.id;
             return (
-              <ThemedView key={c.id} type="backgroundElement" style={[styles.classCard, { borderColor: isExpanded ? '#14B8A6' : '#e2e8f01a' }]}>
-                <TouchableOpacity onPress={() => toggleExpandClass(c.id)} activeOpacity={0.7} style={styles.classRow}>
+              <ThemedView
+                key={c.id}
+                type="backgroundElement"
+                style={[
+                  styles.classCard,
+                  isExpanded && { borderColor: '#14B8A6', borderWidth: 1.5 },
+                ]}
+              >
+                <TouchableOpacity
+                  onPress={() => toggleExpandClass(c.id)}
+                  activeOpacity={0.7}
+                  style={styles.classRow}
+                >
                   <View style={{ flex: 1 }}>
-                    <ThemedText type="smallBold" style={{ fontSize: 15 }}>{c.class_name}</ThemedText>
+                    <ThemedText style={styles.classTitle}>{c.class_name}</ThemedText>
                     <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
                       {c.grade_level ? `Level: Grade ${c.grade_level}` : 'Secondary Stream'}
                     </ThemedText>
                   </View>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                    <View style={[styles.studentBadge, { backgroundColor: '#14B8A622' }]}>
-                      <ThemedText style={[styles.studentBadgeText, { color: '#14B8A6' }]}>{c.student_count} Students</ThemedText>
+                    <View style={[styles.studentBadge, { backgroundColor: '#14B8A618' }]}>
+                      <ThemedText style={[styles.studentBadgeText, { color: '#14B8A6' }]}>
+                        {c.student_count} Students
+                      </ThemedText>
                     </View>
-                    <SymbolView tintColor={isExpanded ? '#14B8A6' : theme.textSecondary} name={isExpanded ? "chevron.up.circle.fill" : "chevron.down.circle.fill"} size={22} />
+                    <SymbolView
+                      tintColor={isExpanded ? '#14B8A6' : '#94A3B8'}
+                      name={isExpanded ? 'chevron.up' : 'chevron.down'}
+                      size={16}
+                    />
                   </View>
                 </TouchableOpacity>
 
                 {/* Collapsible Accordion Content */}
                 {isExpanded && (
-                  <View style={{ marginTop: Spacing.two, paddingTop: Spacing.two, borderTopWidth: 1, borderTopColor: '#e2e8f01a', gap: Spacing.two }}>
-                    <ThemedText type="small">👨‍🏫 <ThemedText type="smallBold">Homeroom Teacher:</ThemedText> {c.teacher_name || 'Unassigned'}</ThemedText>
-                    <ThemedText type="small">🎓 <ThemedText type="smallBold">Academic Stream:</ThemedText> {c.class_level || 'Secondary Level'}</ThemedText>
-                    <View style={{ flexDirection: 'row', marginTop: 4 }}>
-                      <TouchableOpacity
-                        onPress={() => handleDeleteClass(c)}
-                        style={{ flex: 1, height: 42, borderRadius: 12, borderWidth: 1, borderColor: '#FF3B3055', backgroundColor: '#FF3B3022', flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8 }}
-                        activeOpacity={0.75}
-                      >
-                        <SymbolView tintColor="#FF3B30" name="trash.fill" size={16} />
-                        <ThemedText style={{ color: '#FF3B30', fontSize: 13, fontWeight: 'bold' }}>Remove Class Stream</ThemedText>
-                      </TouchableOpacity>
-                    </View>
+                  <View style={styles.classAccordionContent}>
+                    <ThemedText type="small">
+                      👨‍🏫 <ThemedText type="smallBold">Homeroom Teacher:</ThemedText>{' '}
+                      {c.teacher_name || 'Unassigned'}
+                    </ThemedText>
+                    <ThemedText type="small">
+                      🎓 <ThemedText type="smallBold">Academic Stream:</ThemedText>{' '}
+                      {c.class_level || 'Secondary Level'}
+                    </ThemedText>
+                    <TouchableOpacity
+                      onPress={() => handleDeleteClass(c)}
+                      style={styles.deleteStreamBtn}
+                      activeOpacity={0.75}
+                    >
+                      <SymbolView tintColor="#FF3B30" name="trash.fill" size={15} />
+                      <ThemedText style={styles.deleteStreamBtnText}>
+                        Remove Class Stream
+                      </ThemedText>
+                    </TouchableOpacity>
                   </View>
                 )}
               </ThemedView>
@@ -401,30 +468,39 @@ export default function AdminDashboard() {
           })
         )}
 
-        <ThemedText type="smallBold" style={[styles.sectionHeader, { color: '#14B8A6' }]}>SYSTEM ALERTS</ThemedText>
-
-        <ThemedView type="backgroundElement" style={[styles.alertCard, { borderColor: '#14B8A633', borderWidth: 1 }]}>
-          <SymbolView tintColor="#14B8A6" name="checkmark.shield.fill" size={18} />
-          <View style={styles.alertText}>
-            <ThemedText type="smallBold" style={{ color: '#14B8A6' }}>Ugandan Secondary System Active</ThemedText>
-            <ThemedText type="small" themeColor="textSecondary">O'Level (S1-S4) & A'Level (S5-S6) live database configuration operational.</ThemedText>
+        {/* System Alert Banner */}
+        <ThemedView type="backgroundElement" style={styles.systemBanner}>
+          <SymbolView tintColor="#14B8A6" name="checkmark.shield.fill" size={20} />
+          <View style={{ flex: 1 }}>
+            <ThemedText style={styles.systemBannerTitle}>
+              Ugandan Secondary System Active
+            </ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              O'Level (S1-S4) & A'Level (S5-S6) live database configuration operational.
+            </ThemedText>
           </View>
         </ThemedView>
       </View>
 
       {/* Create Class Modal */}
       <Modal visible={modalVisible} animationType="slide" transparent>
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={{ flex: 1 }}
+        >
           <View style={styles.modalOverlay}>
             <ThemedView type="backgroundElement" style={styles.modalContainer}>
               <View style={styles.modalHeader}>
-                <ThemedText type="subtitle">Create Secondary Class Stream</ThemedText>
+                <ThemedText type="subtitle">Create Secondary Stream</ThemedText>
                 <TouchableOpacity onPress={() => setModalVisible(false)}>
                   <SymbolView tintColor="#FF3B30" name="xmark.circle.fill" size={24} />
                 </TouchableOpacity>
               </View>
 
-              <ScrollView contentContainerStyle={styles.modalForm} keyboardShouldPersistTaps="handled">
+              <ScrollView
+                contentContainerStyle={styles.modalForm}
+                keyboardShouldPersistTaps="handled"
+              >
                 <ThemedText style={styles.label}>Select Education Level</ThemedText>
                 <View style={styles.chipsWrap}>
                   {["O'Level (S1-S4)", "A'Level (S5-S6)"].map((lvl) => (
@@ -433,41 +509,63 @@ export default function AdminDashboard() {
                       onPress={() => setClassLevel(lvl)}
                       style={[
                         styles.chip,
-                        { backgroundColor: classLevel === lvl ? '#14B8A6' : theme.backgroundSelected }
+                        {
+                          backgroundColor:
+                            classLevel === lvl ? '#14B8A6' : theme.backgroundSelected,
+                        },
                       ]}
                     >
-                      <ThemedText type="smallBold" style={{ color: classLevel === lvl ? '#ffffff' : theme.text }}>
+                      <ThemedText
+                        type="smallBold"
+                        style={{ color: classLevel === lvl ? '#ffffff' : theme.text }}
+                      >
                         {lvl}
                       </ThemedText>
                     </TouchableOpacity>
                   ))}
                 </View>
 
-                <ThemedText style={styles.label}>Quick Presets (Tap to select)</ThemedText>
-                <View style={styles.chipsWrap}>
-                  {ugandanPresets.map((p) => (
-                    <TouchableOpacity
-                      key={p.label}
-                      onPress={() => {
-                        setClassName(p.label);
-                        setClassLevel(p.level);
-                      }}
-                      style={[
-                        styles.chip,
-                        { backgroundColor: className === p.label ? '#34C759' : theme.backgroundSelected }
-                      ]}
-                    >
-                      <ThemedText type="smallBold" style={{ color: className === p.label ? '#ffffff' : theme.text }}>
-                        {p.label}
-                      </ThemedText>
-                    </TouchableOpacity>
-                  ))}
-                </View>
+                <ThemedText style={styles.label}>Quick Presets</ThemedText>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginVertical: 4 }}>
+                  <View style={{ flexDirection: 'row', gap: 6 }}>
+                    {ugandanPresets.map((preset) => (
+                      <TouchableOpacity
+                        key={preset.label}
+                        onPress={() => {
+                          setClassName(preset.label);
+                          setClassLevel(preset.level);
+                        }}
+                        style={[
+                          styles.presetChip,
+                          {
+                            backgroundColor:
+                              className === preset.label ? '#14B8A618' : theme.backgroundSelected,
+                            borderColor:
+                              className === preset.label ? '#14B8A6' : 'transparent',
+                          },
+                        ]}
+                      >
+                        <ThemedText
+                          type="smallBold"
+                          style={{
+                            color: className === preset.label ? '#14B8A6' : theme.text,
+                            fontSize: 11,
+                          }}
+                        >
+                          {preset.label}
+                        </ThemedText>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                </ScrollView>
 
                 <ThemedText style={styles.label}>Class Stream Name</ThemedText>
                 <TextInput
-                  style={[styles.input, { color: theme.text, borderColor: theme.backgroundSelected }]}
-                  placeholder="e.g. Senior 1 Blue, Senior 4 Science, Senior 5 PCM"
+                  style={[
+                    styles.input,
+                    { color: theme.text, backgroundColor: theme.backgroundSelected },
+                  ]}
+                  placeholder="e.g. Senior 3 Blue or Senior 5 Arts"
                   placeholderTextColor={theme.textSecondary}
                   value={className}
                   onChangeText={setClassName}
@@ -475,41 +573,55 @@ export default function AdminDashboard() {
 
                 <ThemedText style={styles.label}>Academic Year</ThemedText>
                 <TextInput
-                  style={[styles.input, { color: theme.text, borderColor: theme.backgroundSelected }]}
+                  style={[
+                    styles.input,
+                    { color: theme.text, backgroundColor: theme.backgroundSelected },
+                  ]}
                   placeholder="2026"
                   placeholderTextColor={theme.textSecondary}
                   value={academicYear}
                   onChangeText={setAcademicYear}
+                  keyboardType="numeric"
                 />
 
                 <ThemedText style={styles.label}>Assign Homeroom Teacher</ThemedText>
-                <View style={styles.chipsWrap}>
-                  {teachersList.length === 0 ? (
-                    <ThemedText type="small" themeColor="textSecondary">No teachers registered yet.</ThemedText>
-                  ) : teachersList.map((t) => (
-                    <TouchableOpacity
-                      key={t.teacher_id}
-                      onPress={() => setSelectedTeacher(t)}
-                      style={[
-                        styles.chip,
-                        { backgroundColor: selectedTeacher?.teacher_id === t.teacher_id ? '#FF9500' : theme.backgroundSelected }
-                      ]}
-                    >
-                      <ThemedText type="smallBold" style={{ color: selectedTeacher?.teacher_id === t.teacher_id ? '#ffffff' : theme.text }}>
-                        {t.full_name}
-                      </ThemedText>
-                    </TouchableOpacity>
-                  ))}
-                </View>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginVertical: 4 }}>
+                  <View style={{ flexDirection: 'row', gap: 6 }}>
+                    {teachersList.map((t) => {
+                      const isSel = selectedTeacher?.teacher_id === t.teacher_id;
+                      return (
+                        <TouchableOpacity
+                          key={t.teacher_id}
+                          onPress={() => setSelectedTeacher(isSel ? null : t)}
+                          style={[
+                            styles.presetChip,
+                            {
+                              backgroundColor: isSel ? '#14B8A6' : theme.backgroundSelected,
+                              borderColor: isSel ? '#14B8A6' : 'transparent',
+                            },
+                          ]}
+                        >
+                          <ThemedText
+                            type="smallBold"
+                            style={{ color: isSel ? '#ffffff' : theme.text, fontSize: 11 }}
+                          >
+                            {t.full_name}
+                          </ThemedText>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                </ScrollView>
 
-                <TouchableOpacity style={styles.submitBtn} onPress={handleCreateClass} disabled={submitting}>
+                <TouchableOpacity
+                  style={[styles.submitBtn, { backgroundColor: '#14B8A6' }]}
+                  onPress={handleCreateClass}
+                  disabled={submitting}
+                >
                   {submitting ? (
                     <ActivityIndicator color="#ffffff" />
                   ) : (
-                    <>
-                      <SymbolView tintColor="#ffffff" name="checkmark.circle.fill" size={16} />
-                      <ThemedText style={styles.submitBtnText}>Create Class Stream</ThemedText>
-                    </>
+                    <ThemedText style={styles.submitBtnText}>Create Stream</ThemedText>
                   )}
                 </TouchableOpacity>
               </ScrollView>
@@ -522,118 +634,231 @@ export default function AdminDashboard() {
 }
 
 const styles = StyleSheet.create({
-  scrollView: {
-    flex: 1,
-  },
+  scrollView: { flex: 1 },
   container: {
     padding: Spacing.three,
-    gap: Spacing.three,
-    paddingBottom: 100,
+    gap: 16,
+    paddingBottom: 40,
   },
   heroCard: {
-    padding: Spacing.four,
-    borderRadius: 16,
+    borderRadius: 20,
+    padding: 16,
     borderWidth: 1,
-    borderColor: '#e2e8f01a',
+    borderColor: '#E2E8F0',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 3,
+    gap: 14,
   },
-  heroRow: {
+  heroTopRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
   },
+  brandRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  portalTagPill: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8,
+  },
+  portalTagText: {
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  heroActionsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  heroIconBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  heroBadgeDot: {
+    position: 'absolute',
+    top: -3,
+    right: -3,
+    backgroundColor: '#FF3B30',
+    minWidth: 16,
+    height: 16,
+    borderRadius: 8,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 3,
+  },
+  heroBadgeText: {
+    color: '#ffffff',
+    fontSize: 9,
+    fontWeight: '800',
+  },
+  heroGreetingBox: {
+    gap: 2,
+  },
+  heroGreetingLabel: {
+    fontSize: 12,
+    color: '#64748B',
+    fontWeight: '600',
+  },
   adminName: {
-    fontWeight: 'bold',
+    fontSize: 20,
+    fontWeight: '800',
   },
   statusTag: {
-    fontSize: 12,
+    fontSize: 11,
+    color: '#64748B',
     marginTop: 2,
-  },
-  logoutButton: {
-    padding: Spacing.two,
-    borderRadius: 50,
-    backgroundColor: '#FF3B301A',
   },
   sectionHeaderRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginTop: Spacing.one,
-    width: '100%',
+    marginTop: 4,
   },
-  sectionHeader: {
-    letterSpacing: 1.2,
+  sectionHeaderTitle: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#64748B',
+    letterSpacing: 0.5,
   },
   createClassBtn: {
-    backgroundColor: '#14B8A6',
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.one,
-    paddingHorizontal: Spacing.three,
+    gap: 6,
+    paddingHorizontal: 12,
     paddingVertical: 6,
-    borderRadius: 20,
-    flexShrink: 0,
+    borderRadius: 14,
   },
   createClassBtnText: {
     color: '#ffffff',
     fontSize: 11,
-    fontWeight: 'bold',
+    fontWeight: '700',
   },
-  grid: {
+  statsGrid: {
     flexDirection: 'row',
-    gap: Spacing.two,
+    gap: 8,
   },
-  gridCard: {
+  statCard: {
     flex: 1,
-    padding: Spacing.three,
     borderRadius: 16,
+    padding: 12,
     alignItems: 'center',
-    gap: Spacing.one,
+    gap: 6,
     borderWidth: 1,
-    borderColor: '#e2e8f01a',
+    borderColor: '#E2E8F0',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.04,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  statIconCircle: {
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  statValue: {
+    fontSize: 18,
+    fontWeight: '800',
+  },
+  statLabel: {
+    fontSize: 10,
+    color: '#64748B',
+    fontWeight: '600',
   },
   classCard: {
-    padding: Spacing.three,
-    borderRadius: 12,
+    borderRadius: 16,
+    padding: 14,
     borderWidth: 1,
-    borderColor: '#e2e8f01a',
+    borderColor: '#E2E8F0',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.04,
+    shadowRadius: 4,
+    elevation: 2,
   },
   classRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
   },
+  classTitle: {
+    fontSize: 15,
+    fontWeight: '800',
+  },
   studentBadge: {
-    backgroundColor: '#14B8A622',
-    paddingHorizontal: Spacing.two,
-    paddingVertical: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
     borderRadius: 8,
   },
   studentBadgeText: {
-    color: '#14B8A6',
-    fontSize: 10,
-    fontWeight: 'bold',
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  classAccordionContent: {
+    marginTop: 12,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: '#E2E8F0',
+    gap: 8,
+  },
+  deleteStreamBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: '#FF3B3015',
+    borderRadius: 12,
+    paddingVertical: 8,
+    marginTop: 4,
+    borderWidth: 1,
+    borderColor: '#FF3B3030',
+  },
+  deleteStreamBtnText: {
+    color: '#FF3B30',
+    fontSize: 12,
+    fontWeight: '700',
   },
   alertCard: {
-    flexDirection: 'row',
-    padding: Spacing.three,
-    borderRadius: 12,
+    padding: 16,
+    borderRadius: 14,
     alignItems: 'center',
-    gap: Spacing.two,
-    backgroundColor: '#34C7591A',
   },
-  alertText: {
-    flex: 1,
+  systemBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    borderRadius: 16,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: '#14B8A630',
+    backgroundColor: '#14B8A608',
+  },
+  systemBannerTitle: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#14B8A6',
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: '#00000088',
-    justifyContent: 'flex-end',
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'center',
+    padding: Spacing.four,
   },
   modalContainer: {
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    padding: Spacing.four,
+    borderRadius: 20,
     maxHeight: '85%',
+    padding: Spacing.three,
   },
   modalHeader: {
     flexDirection: 'row',
@@ -641,52 +866,43 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: Spacing.two,
   },
-  modalForm: {
-    gap: Spacing.two,
-  },
+  modalForm: { gap: 10 },
   label: {
     fontSize: 11,
-    fontWeight: 'bold',
-    letterSpacing: 1,
-    marginTop: Spacing.one,
-  },
-  input: {
-    height: 48,
-    borderWidth: 1,
-    borderRadius: 8,
-    paddingHorizontal: Spacing.three,
-    fontSize: 14,
-  },
-  chipsRow: {
-    flexDirection: 'row',
-    gap: Spacing.two,
-    paddingVertical: Spacing.half,
+    fontWeight: '800',
+    color: '#64748B',
+    letterSpacing: 0.5,
   },
   chipsWrap: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: Spacing.two,
-    paddingVertical: Spacing.half,
+    gap: 8,
   },
   chip: {
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two,
-    borderRadius: 20,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 12,
+  },
+  presetChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  input: {
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 13,
   },
   submitBtn: {
-    backgroundColor: '#14B8A6',
-    height: 50,
-    borderRadius: 12,
-    justifyContent: 'center',
+    borderRadius: 14,
+    paddingVertical: 12,
     alignItems: 'center',
-    flexDirection: 'row',
-    gap: Spacing.two,
-    marginTop: Spacing.three,
+    marginTop: 8,
   },
   submitBtnText: {
     color: '#ffffff',
-    fontWeight: 'bold',
-    fontSize: 15,
+    fontWeight: '800',
+    fontSize: 14,
   },
 });
-

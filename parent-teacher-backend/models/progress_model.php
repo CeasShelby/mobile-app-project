@@ -1,20 +1,7 @@
 <?php
-// ============================================================
-// Academic Progress Model Functions
-// File: parent-teacher-backend/models/progress_model.php
-// Description: Reusable database functions for the `student_progress` table.
-// ============================================================
 
-/**
- * Fetches academic evaluation marks and progress records for a student.
- *
- * @param PDO $pdo Active database connection instance
- * @param int $studentId Student primary key ID
- * @param int|null $subjectId Optional filter by subject ID
- * @return array List of academic progress records
- */
 function getStudentProgress($pdo, $studentId, $subjectId = null) {
-    // Dynamic column checks for student_progress table compatibility
+    /* Dynamic column checks for student_progress table compatibility. */
     $marksCheck = $pdo->query("SHOW COLUMNS FROM `student_progress` LIKE 'marks_obtained'")->fetch();
     $marksCol = $marksCheck ? "sp.marks_obtained as marks" : "sp.marks";
 
@@ -29,14 +16,14 @@ function getStudentProgress($pdo, $studentId, $subjectId = null) {
 
     $dateCheck = $pdo->query("SHOW COLUMNS FROM `student_progress` LIKE 'assessment_date'")->fetch();
     $dateSelect = $dateCheck ? "sp.assessment_date as date_recorded" : "sp.date_recorded";
-    $dateOrder = $dateCheck ? "sp.assessment_date" : "sp.date_recorded";
+    $dateOrder  = $dateCheck ? "sp.assessment_date" : "sp.date_recorded";
 
     $remarksCheck = $pdo->query("SHOW COLUMNS FROM `student_progress` LIKE 'remarks'")->fetch();
     $remarksCol = $remarksCheck ? "sp.remarks as comments" : "sp.comments";
 
-    // Check if assessments table exists AND if student_progress has assessment_id column
-    // Both must be true to safely JOIN — local DBs may have one without the other
-    $assessmentsExists = false;
+    /* Check if assessments table exists AND if student_progress has assessment_id column.
+       Both must be true to safely JOIN — local DBs may have one without the other. */
+    $assessmentsExists  = false;
     $hasAssessmentIdCol = false;
     try {
         $checkStmt = $pdo->query("SELECT 1 FROM assessments LIMIT 0");
@@ -49,11 +36,9 @@ function getStudentProgress($pdo, $studentId, $subjectId = null) {
         $hasAssessmentIdCol = (bool)$colCheck;
     }
 
-    // Only JOIN assessments if BOTH the table exists AND the FK column exists
     $canJoinAssessments = $assessmentsExists && $hasAssessmentIdCol;
     $assessmentJoin = $canJoinAssessments ? "LEFT JOIN assessments a ON sp.assessment_id = a.id" : "";
     if (!$canJoinAssessments) {
-        // Use assessment_name column directly from student_progress (exists in local DB)
         $titleCol = "IFNULL(sp.assessment_name, 'Subject Evaluation') as assessment_title";
         $typeCol  = "IFNULL(sp.assessment_type, 'quiz') as assessment_type";
     }
@@ -94,29 +79,23 @@ function getStudentProgress($pdo, $studentId, $subjectId = null) {
 
     return array_map(function($rec) {
         return [
-            'id' => (int)$rec['id'],
-            'subject_name' => $rec['subject_name'],
-            'subject_code' => $rec['subject_code'],
-            'marks' => (float)$rec['marks'],
-            'max_marks' => (float)($rec['max_marks'] ?: 100.00),
-            'grade' => $rec['grade'] ?: 'N/A',
-            'comments' => $rec['comments'] ?: 'No comments logged',
-            'date_recorded' => $rec['date_recorded'],
+            'id'               => (int)$rec['id'],
+            'subject_name'     => $rec['subject_name'],
+            'subject_code'     => $rec['subject_code'],
+            'marks'            => (float)$rec['marks'],
+            'max_marks'        => (float)($rec['max_marks'] ?: 100.00),
+            'grade'            => $rec['grade'] ?: 'N/A',
+            'comments'         => $rec['comments'] ?: 'No comments logged',
+            'date_recorded'    => $rec['date_recorded'],
             'assessment_title' => $rec['assessment_title'] ?: 'Subject Evaluation',
-            'assessment_type' => $rec['assessment_type'] ?: 'quiz'
+            'assessment_type'  => $rec['assessment_type'] ?: 'quiz'
         ];
     }, $records);
 }
 
-/**
- * Calculates academic summary statistics (overall average percentage, evaluation count).
- *
- * @param PDO $pdo Active database connection instance
- * @param int $studentId Student primary key ID
- * @return array Academic overall summary stats
- */
+/* Calculates academic summary statistics (overall average percentage, evaluation count). */
 function getStudentAcademicSummary($pdo, $studentId) {
-    $records = getStudentProgress($pdo, $studentId);
+    $records    = getStudentProgress($pdo, $studentId);
     $totalMarks = 0;
     $totalCount = count($records);
 
@@ -127,38 +106,24 @@ function getStudentAcademicSummary($pdo, $studentId) {
     $overallAverage = $totalCount > 0 ? round($totalMarks / $totalCount, 1) : 0.0;
 
     return [
-        'overall_average' => $overallAverage,
-        'total_assessments' => $totalCount,
-        'records' => $records
+        'overall_average'    => $overallAverage,
+        'total_assessments'  => $totalCount,
+        'records'            => $records
     ];
 }
 
-/**
- * Inserts a new academic evaluation mark record for a student.
- *
- * @param PDO $pdo Active database connection instance
- * @param int $studentId Student ID
- * @param int $subjectId Subject ID
- * @param float $marks Score achieved
- * @param string $grade Letter grade (A, B, C...)
- * @param string|null $comments Teacher feedback
- * @param int|null $recordedBy Teacher ID
- * @param string $assessmentName Title of evaluation
- * @param string $assessmentType Type ('exam', 'quiz', 'homework', 'project')
- * @return int Newly created progress record ID
- */
 function recordStudentProgress($pdo, $studentId, $subjectId, $marks, $grade, $comments = null, $recordedBy = null, $assessmentName = 'Subject Assessment', $assessmentType = 'quiz') {
-    $hasMarksObtained = (bool)$pdo->query("SHOW COLUMNS FROM `student_progress` LIKE 'marks_obtained'")->fetch();
-    $marksField = $hasMarksObtained ? 'marks_obtained' : 'marks';
+    $hasMarksObtained  = (bool)$pdo->query("SHOW COLUMNS FROM `student_progress` LIKE 'marks_obtained'")->fetch();
+    $marksField        = $hasMarksObtained ? 'marks_obtained' : 'marks';
 
-    $hasRemarks = (bool)$pdo->query("SHOW COLUMNS FROM `student_progress` LIKE 'remarks'")->fetch();
-    $remarksField = $hasRemarks ? 'remarks' : 'comments';
+    $hasRemarks        = (bool)$pdo->query("SHOW COLUMNS FROM `student_progress` LIKE 'remarks'")->fetch();
+    $remarksField      = $hasRemarks ? 'remarks' : 'comments';
 
-    $hasTeacherId = (bool)$pdo->query("SHOW COLUMNS FROM `student_progress` LIKE 'teacher_id'")->fetch();
-    $teacherField = $hasTeacherId ? 'teacher_id' : 'recorded_by';
+    $hasTeacherId      = (bool)$pdo->query("SHOW COLUMNS FROM `student_progress` LIKE 'teacher_id'")->fetch();
+    $teacherField      = $hasTeacherId ? 'teacher_id' : 'recorded_by';
 
     $hasAssessmentName = (bool)$pdo->query("SHOW COLUMNS FROM `student_progress` LIKE 'assessment_name'")->fetch();
-    
+
     if ($hasAssessmentName) {
         $stmt = $pdo->prepare("
             INSERT INTO student_progress (student_id, subject_id, {$marksField}, grade, {$remarksField}, {$teacherField}, assessment_name, assessment_type, assessment_date) 

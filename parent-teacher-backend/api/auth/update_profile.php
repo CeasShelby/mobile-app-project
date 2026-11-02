@@ -19,20 +19,52 @@ $userId   = (int)$authUser['id'];
 // 2. Parse JSON Input
 $input = getJsonInput();
 
-$fullName    = isset($input['full_name']) ? trim($input['full_name']) : '';
-$phoneNumber = isset($input['phone_number']) ? trim($input['phone_number']) : null;
+$fullName       = isset($input['full_name']) ? trim($input['full_name']) : '';
+$phoneNumber    = isset($input['phone_number']) ? trim($input['phone_number']) : null;
+$profilePicture = isset($input['profile_picture']) ? trim($input['profile_picture']) : null;
 
 // Validate inputs
 if (empty($fullName)) {
     sendError("Full name cannot be empty.", null, 400);
 }
 
+// Ensure column profile_picture is LONGTEXT so base64 strings or URLs don't trigger SQL truncation 1406
+try {
+    $pdo->exec("ALTER TABLE users MODIFY COLUMN profile_picture LONGTEXT DEFAULT NULL");
+} catch (Exception $alterEx) {
+    // Silently continue if column is already LONGTEXT or user lacks ALTER permissions
+}
+
+// Process Base64 profile pictures: optional file backup while keeping image data URI intact
+if ($profilePicture !== null && $profilePicture !== '') {
+    if (preg_match('/^data:image\/(\w+);base64,/', $profilePicture, $typeMatch)) {
+        $imgType = strtolower($typeMatch[1]);
+        $base64Data = substr($profilePicture, strpos($profilePicture, ',') + 1);
+        $decodedData = base64_decode($base64Data);
+
+        if ($decodedData !== false) {
+            $uploadDir = __DIR__ . '/../../uploads/profiles/';
+            if (!file_exists($uploadDir)) {
+                @mkdir($uploadDir, 0777, true);
+            }
+            $fileName = 'profile_' . $userId . '_' . time() . '.' . $imgType;
+            $filePath = $uploadDir . $fileName;
+            @file_put_contents($filePath, $decodedData);
+        }
+    }
+}
+
 try {
     $pdo->beginTransaction();
 
-    // 3. Update base user record (sync both phone and phone_number columns)
-    $uStmt = $pdo->prepare("UPDATE users SET full_name = ?, phone = ?, phone_number = ? WHERE id = ?");
-    $uStmt->execute([$fullName, $phoneNumber, $phoneNumber, $userId]);
+    // 3. Update base user record (sync both phone and phone_number columns + optional profile_picture)
+    if ($profilePicture !== null && $profilePicture !== '') {
+        $uStmt = $pdo->prepare("UPDATE users SET full_name = ?, phone = ?, phone_number = ?, profile_picture = ? WHERE id = ?");
+        $uStmt->execute([$fullName, $phoneNumber, $phoneNumber, $profilePicture, $userId]);
+    } else {
+        $uStmt = $pdo->prepare("UPDATE users SET full_name = ?, phone = ?, phone_number = ? WHERE id = ?");
+        $uStmt->execute([$fullName, $phoneNumber, $phoneNumber, $userId]);
+    }
 
     // 4. Update role-specific attributes
     $role = $authUser['role'];

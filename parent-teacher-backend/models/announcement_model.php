@@ -1,18 +1,6 @@
 <?php
-// ============================================================
-// Announcement Model Functions
-// File: parent-teacher-backend/models/announcement_model.php
-// Description: Reusable database functions for the `announcements` table.
-// ============================================================
 
-/**
- * Fetches published school announcements targeted for parents, teachers, or all users.
- *
- * @param PDO $pdo Active database connection instance
- * @param string $targetAudience Target audience ('parents', 'teachers', 'all')
- * @param int $limit Max number of announcements to return
- * @return array List of announcement records
- */
+/* Fetches published school announcements targeted for parents, teachers, or all users. */
 function getPublishedAnnouncements($pdo, $targetAudience = 'all', $limit = 10) {
     $stmt = $pdo->prepare("
         SELECT 
@@ -57,16 +45,7 @@ function getPublishedAnnouncements($pdo, $targetAudience = 'all', $limit = 10) {
     return $notices;
 }
 
-/**
- * Creates a new school announcement.
- *
- * @param PDO $pdo Active database connection instance
- * @param string $title Announcement header title
- * @param string $content Full notice message body
- * @param string $targetAudience Audience group ('all', 'parents', 'teachers')
- * @param int $createdByUserId Author user ID
- * @return int Newly created announcement ID
- */
+/* Creates a new school announcement. */
 function createAnnouncement($pdo, $title, $content, $targetAudience = 'all', $createdByUserId = 1) {
     $stmt = $pdo->prepare("
         INSERT INTO announcements (title, content, target_audience, created_by) 

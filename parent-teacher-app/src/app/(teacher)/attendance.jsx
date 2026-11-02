@@ -1,5 +1,22 @@
-import React, { useState, useEffect, useContext } from 'react';
-import { StyleSheet, FlatList, TouchableOpacity, View, TextInput, Alert, ActivityIndicator } from 'react-native';
+// ============================================================
+// Teacher Attendance Screen – Roll-Call Register
+// Professional SectionList + Swipeable Attendance Gestures
+// Design: Clean rounded cards, soft shadows, teal brand accents
+// ============================================================
+
+import React, { useState, useEffect, useContext, useMemo } from 'react';
+import {
+  StyleSheet,
+  SectionList,
+  TouchableOpacity,
+  View,
+  TextInput,
+  Alert,
+  ActivityIndicator,
+  Platform,
+} from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import Swipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 import { AuthContext } from '@/context/AuthContext';
 import { TeacherClassContext } from '@/context/TeacherClassContext';
 import { ActiveClassSelector } from '@/components/ActiveClassSelector';
@@ -11,6 +28,14 @@ import { API_URL } from '@/constants/api';
 import { SymbolView } from 'expo-symbols';
 import { CustomLoader } from '@/components/CustomLoader';
 
+const getInitials = (name) => {
+  if (!name) return 'ST';
+  const parts = name.trim().split(' ');
+  return parts.length >= 2
+    ? `${parts[0][0]}${parts[1][0]}`.toUpperCase()
+    : name.slice(0, 2).toUpperCase();
+};
+
 export default function MarkAttendanceScreen() {
   const { token } = useContext(AuthContext);
   const { selectedClass } = useContext(TeacherClassContext);
@@ -18,11 +43,12 @@ export default function MarkAttendanceScreen() {
 
   const [students, setStudents] = useState([]);
   const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all'); // 'all', 'present', 'late', 'absent'
   const [loadingStudents, setLoadingStudents] = useState(false);
   const [savingBatch, setSavingBatch] = useState(false);
   const [attendanceDate, setAttendanceDate] = useState(new Date().toISOString().substring(0, 10));
 
-  // 1. Fetch live student roster whenever active secondary class session changes
+  // 1. Fetch live student roster
   useEffect(() => {
     if (!selectedClass) return;
 
@@ -31,20 +57,25 @@ export default function MarkAttendanceScreen() {
         setLoadingStudents(true);
       }
       try {
-        const response = await fetch(`${API_URL}/attendance/get_students_by_class.php?class_id=${selectedClass.id}&date=${attendanceDate}`, {
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`,
-          },
-        });
+        const response = await fetch(
+          `${API_URL}/attendance/get_students_by_class.php?class_id=${selectedClass.id}&date=${attendanceDate}`,
+          {
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${token}`,
+            },
+          }
+        );
         if (response.ok) {
           const data = await response.json();
           if (Array.isArray(data)) {
-            setStudents(data.map(s => ({
-              ...s,
-              status: s.today_status ? s.today_status.toLowerCase() : 'present',
-              remarks: s.today_remarks || '',
-            })));
+            setStudents(
+              data.map((s) => ({
+                ...s,
+                status: s.today_status ? s.today_status.toLowerCase() : 'present',
+                remarks: s.today_remarks || '',
+              }))
+            );
           }
         }
       } catch (err) {
@@ -73,20 +104,47 @@ export default function MarkAttendanceScreen() {
     );
   };
 
-  // Quick Action: Set all students in active stream to Present
   const markAllPresent = () => {
     setStudents((prev) =>
       prev.map((student) => ({ ...student, status: 'present' }))
     );
   };
 
-  // Filtered student roster for search
-  const filteredStudents = students.filter(s =>
-    (s.full_name && s.full_name.toLowerCase().includes(searchQuery.toLowerCase())) ||
-    (s.admission_number && s.admission_number.toLowerCase().includes(searchQuery.toLowerCase()))
-  );
+  // Filter and group by alphabetical section
+  const sections = useMemo(() => {
+    let list = students;
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase();
+      list = list.filter(
+        (s) =>
+          (s.full_name && s.full_name.toLowerCase().includes(q)) ||
+          (s.admission_number && s.admission_number.toLowerCase().includes(q))
+      );
+    }
 
-  // Batch Submit entire stream roll-call
+    if (statusFilter !== 'all') {
+      list = list.filter((s) => s.status === statusFilter);
+    }
+
+    // Group alphabetically
+    const groups = {};
+    list.forEach((student) => {
+      const firstLetter = (student.full_name || 'A')[0].toUpperCase();
+      if (!groups[firstLetter]) {
+        groups[firstLetter] = [];
+      }
+      groups[firstLetter].push(student);
+    });
+
+    return Object.keys(groups)
+      .sort()
+      .map((letter) => ({
+        title: letter,
+        data: groups[letter],
+      }));
+  }, [students, searchQuery, statusFilter]);
+
+  // Batch Submit
   const submitBatchAttendance = async () => {
     if (!selectedClass || students.length === 0) {
       Alert.alert('Roll-Call Error', 'No active students to record attendance for.');
@@ -95,7 +153,6 @@ export default function MarkAttendanceScreen() {
 
     try {
       setSavingBatch(true);
-
       const payload = {
         class_id: selectedClass.id,
         attendance_date: attendanceDate,
@@ -110,25 +167,23 @@ export default function MarkAttendanceScreen() {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`,
+          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify(payload),
       });
 
       const data = await response.json();
-
       if (!response.ok) {
         throw new Error(data.error || 'Failed to submit batch roll-call');
       }
 
-      const absentOrLateCount = students.filter(s => s.status !== 'present').length;
+      const absentOrLateCount = students.filter((s) => s.status !== 'present').length;
       let alertMsg = `Saved roll-call for ${students.length} students in ${selectedClass.class_name}.`;
       if (absentOrLateCount > 0) {
         alertMsg += `\n\n📢 Parent alerts automatically sent for ${absentOrLateCount} student(s) marked Absent or Late.`;
       }
 
       Alert.alert('Roll-Call Saved Successfully', alertMsg);
-
     } catch (err) {
       Alert.alert('Submission Failed', err.message || 'Failed to save batch attendance.');
     } finally {
@@ -136,163 +191,252 @@ export default function MarkAttendanceScreen() {
     }
   };
 
-  // Compute live roll-call statistics
-  const presentCount = students.filter(s => s.status === 'present').length;
-  const lateCount    = students.filter(s => s.status === 'late').length;
-  const absentCount  = students.filter(s => s.status === 'absent').length;
-  const totalCount   = students.length;
+  // Metrics
+  const presentCount = students.filter((s) => s.status === 'present').length;
+  const lateCount = students.filter((s) => s.status === 'late').length;
+  const absentCount = students.filter((s) => s.status === 'absent').length;
+  const totalCount = students.length;
+
+  // Swipe actions: Swipe right to mark Present, Swipe left to mark Absent
+  const renderLeftActions = (item) => (
+    <View style={[styles.swipeAction, { backgroundColor: '#34C759' }]}>
+      <SymbolView tintColor="#ffffff" name="checkmark.circle.fill" size={24} />
+      <ThemedText style={styles.swipeActionText}>Present</ThemedText>
+    </View>
+  );
+
+  const renderRightActions = (item) => (
+    <View style={[styles.swipeAction, { backgroundColor: '#FF3B30' }]}>
+      <SymbolView tintColor="#ffffff" name="xmark.circle.fill" size={24} />
+      <ThemedText style={styles.swipeActionText}>Absent</ThemedText>
+    </View>
+  );
 
   return (
-    <ThemedView style={[styles.container, { backgroundColor: theme.background }]}>
-      {/* Active Secondary Class Switcher Header */}
-      <View style={styles.switcherContainer}>
-        <ActiveClassSelector title="1. ROLL-CALL SECONDARY STREAM" />
-      </View>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <ThemedView style={[styles.container, { backgroundColor: theme.background }]}>
+        {/* Stream Selector Header */}
+        <View style={styles.topHeader}>
+          <ActiveClassSelector title="ROLL-CALL REGISTER" />
+        </View>
 
-      {/* Roster & Metrics Header */}
-      {!loadingStudents && students.length > 0 && (
-        <View style={styles.metricsContainer}>
-          <View style={styles.statsRow}>
-            <View style={[styles.statBox, { backgroundColor: theme.backgroundElement }]}>
-              <ThemedText type="subtitle" style={{ color: '#14B8A6' }}>{totalCount}</ThemedText>
-              <ThemedText type="small" themeColor="textSecondary">Roster</ThemedText>
-            </View>
-            <View style={[styles.statBox, { backgroundColor: theme.backgroundElement }]}>
-              <ThemedText type="subtitle" style={{ color: '#34C759' }}>{presentCount}</ThemedText>
-              <ThemedText type="small" themeColor="textSecondary">Present</ThemedText>
-            </View>
-            <View style={[styles.statBox, { backgroundColor: theme.backgroundElement }]}>
-              <ThemedText type="subtitle" style={{ color: '#FF9500' }}>{lateCount}</ThemedText>
-              <ThemedText type="small" themeColor="textSecondary">Late</ThemedText>
-            </View>
-            <View style={[styles.statBox, { backgroundColor: theme.backgroundElement }]}>
-              <ThemedText type="subtitle" style={{ color: '#FF3B30' }}>{absentCount}</ThemedText>
-              <ThemedText type="small" themeColor="textSecondary">Absent</ThemedText>
-            </View>
-          </View>
-
-          <View style={styles.quickActionsRow}>
-            <TouchableOpacity onPress={markAllPresent} style={[styles.markAllBtn, { backgroundColor: theme.backgroundElement }]}>
-              <SymbolView tintColor="#34C759" name="checkmark.circle.fill" size={16} />
-              <ThemedText type="smallBold" style={{ color: '#34C759' }}>Mark All Present</ThemedText>
-            </TouchableOpacity>
-            
-            <View style={styles.dateChip}>
-              <SymbolView tintColor={theme.textSecondary} name="calendar" size={14} />
-              <ThemedText type="small" themeColor="textSecondary">{attendanceDate}</ThemedText>
-            </View>
-          </View>
-
-          {/* Search Bar Input */}
-          <View style={[styles.searchBarBox, { backgroundColor: theme.backgroundElement }]}>
-            <SymbolView tintColor={theme.textSecondary} name="magnifyingglass" size={16} />
-            <TextInput
-              style={[styles.searchInput, { color: theme.text }]}
-              placeholder="Search student name or admission no..."
-              placeholderTextColor={theme.textSecondary}
-              value={searchQuery}
-              onChangeText={setSearchQuery}
-            />
-            {searchQuery.length > 0 && (
-              <TouchableOpacity onPress={() => setSearchQuery('')}>
-                <SymbolView tintColor={theme.textSecondary} name="xmark.circle.fill" size={16} />
+        {/* Metrics Row */}
+        {!loadingStudents && students.length > 0 && (
+          <View style={styles.metricsWrapper}>
+            <View style={styles.statsRow}>
+              <TouchableOpacity
+                onPress={() => setStatusFilter('all')}
+                style={[
+                  styles.statCard,
+                  { backgroundColor: theme.backgroundElement },
+                  statusFilter === 'all' && styles.statCardActive,
+                ]}
+                activeOpacity={0.7}
+              >
+                <ThemedText type="subtitle" style={{ color: '#14B8A6' }}>{totalCount}</ThemedText>
+                <ThemedText type="small" themeColor="textSecondary">Roster</ThemedText>
               </TouchableOpacity>
-            )}
-          </View>
-        </View>
-      )}
 
-      {loadingStudents ? (
-        <CustomLoader message="Loading stream student roster..." />
-      ) : students.length === 0 ? (
-        <ThemedView type="backgroundElement" style={styles.emptyCard}>
-          <SymbolView tintColor={theme.textSecondary} name="person.slash" size={36} />
-          <ThemedText type="smallBold" style={{ marginTop: 8 }}>No Students Enrolled</ThemedText>
-          <ThemedText type="small" themeColor="textSecondary" style={{ textAlign: 'center' }}>
-            No students have been enrolled in {selectedClass?.class_name || 'this secondary class'} yet.
-          </ThemedText>
-        </ThemedView>
-      ) : (
-        <FlatList
-          data={filteredStudents}
-          keyExtractor={(item) => item.id.toString()}
-          contentContainerStyle={styles.listContent}
-          renderItem={({ item }) => (
-            <ThemedView type="backgroundElement" style={styles.card}>
-              <View style={styles.cardHeader}>
-                <View style={styles.studentInfoCol}>
-                  <ThemedText type="smallBold" style={styles.studentName}>{item.full_name}</ThemedText>
-                  <ThemedText type="small" themeColor="textSecondary">
-                    Adm: {item.admission_number || item.id} • {item.gender ? item.gender.toUpperCase() : 'STUDENT'}
-                  </ThemedText>
-                </View>
+              <TouchableOpacity
+                onPress={() => setStatusFilter(statusFilter === 'present' ? 'all' : 'present')}
+                style={[
+                  styles.statCard,
+                  { backgroundColor: theme.backgroundElement },
+                  statusFilter === 'present' && styles.statCardActive,
+                ]}
+                activeOpacity={0.7}
+              >
+                <ThemedText type="subtitle" style={{ color: '#34C759' }}>{presentCount}</ThemedText>
+                <ThemedText type="small" themeColor="textSecondary">Present</ThemedText>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                onPress={() => setStatusFilter(statusFilter === 'late' ? 'all' : 'late')}
+                style={[
+                  styles.statCard,
+                  { backgroundColor: theme.backgroundElement },
+                  statusFilter === 'late' && styles.statCardActive,
+                ]}
+                activeOpacity={0.7}
+              >
+                <ThemedText type="subtitle" style={{ color: '#FF9500' }}>{lateCount}</ThemedText>
+                <ThemedText type="small" themeColor="textSecondary">Late</ThemedText>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                onPress={() => setStatusFilter(statusFilter === 'absent' ? 'all' : 'absent')}
+                style={[
+                  styles.statCard,
+                  { backgroundColor: theme.backgroundElement },
+                  statusFilter === 'absent' && styles.statCardActive,
+                ]}
+                activeOpacity={0.7}
+              >
+                <ThemedText type="subtitle" style={{ color: '#FF3B30' }}>{absentCount}</ThemedText>
+                <ThemedText type="small" themeColor="textSecondary">Absent</ThemedText>
+              </TouchableOpacity>
+            </View>
+
+            {/* Quick Actions & Date Row */}
+            <View style={styles.toolbarRow}>
+              <TouchableOpacity
+                onPress={markAllPresent}
+                style={[styles.markAllBtn, { backgroundColor: '#34C75914' }]}
+                activeOpacity={0.7}
+              >
+                <SymbolView tintColor="#34C759" name="checkmark.circle.fill" size={16} />
+                <ThemedText type="smallBold" style={{ color: '#34C759' }}>Mark All Present</ThemedText>
+              </TouchableOpacity>
+
+              <View style={[styles.dateChip, { backgroundColor: theme.backgroundElement }]}>
+                <SymbolView tintColor="#14B8A6" name="calendar" size={14} />
+                <ThemedText type="small" themeColor="textSecondary">{attendanceDate}</ThemedText>
               </View>
+            </View>
 
-              <View style={styles.statusRow}>
-                {['present', 'late', 'absent'].map((opt) => {
-                  const isActive = item.status === opt;
-                  let activeColor = '#34C759';
-                  if (opt === 'late') activeColor = '#FF9500';
-                  if (opt === 'absent') activeColor = '#FF3B30';
-
-                  return (
-                    <TouchableOpacity
-                      key={opt}
-                      onPress={() => updateStatus(item.id, opt)}
-                      activeOpacity={0.7}
-                      style={[
-                        styles.statusBtn,
-                        isActive
-                          ? { backgroundColor: activeColor }
-                          : { backgroundColor: theme.backgroundSelected },
-                      ]}
-                    >
-                      <ThemedText
-                        type="smallBold"
-                        style={{ color: isActive ? '#ffffff' : theme.text }}
-                      >
-                        {opt.toUpperCase()}
-                      </ThemedText>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-
+            {/* Search Input Bar */}
+            <View style={[styles.searchBox, { backgroundColor: theme.backgroundElement }]}>
+              <SymbolView tintColor={theme.textSecondary} name="magnifyingglass" size={16} />
               <TextInput
-                style={[styles.remarksInput, { color: theme.text, borderColor: theme.backgroundSelected }]}
-                placeholder="Optional attendance note (e.g., Sick bay, Permission)..."
+                style={[styles.searchInput, { color: theme.text }]}
+                placeholder="Search student or admission #..."
                 placeholderTextColor={theme.textSecondary}
-                value={item.remarks}
-                onChangeText={(txt) => updateRemarks(item.id, txt)}
+                value={searchQuery}
+                onChangeText={setSearchQuery}
               />
-            </ThemedView>
-          )}
-        />
-      )}
+              {searchQuery.length > 0 && (
+                <TouchableOpacity onPress={() => setSearchQuery('')}>
+                  <SymbolView tintColor={theme.textSecondary} name="xmark.circle.fill" size={16} />
+                </TouchableOpacity>
+              )}
+            </View>
+          </View>
+        )}
 
-      {/* Batch Submit Footer Button */}
-      {!loadingStudents && students.length > 0 && (
-        <View style={[styles.footer, { backgroundColor: theme.background, borderTopColor: theme.backgroundElement }]}>
-          <TouchableOpacity
-            style={styles.submitBatchBtn}
-            onPress={submitBatchAttendance}
-            disabled={savingBatch}
-            activeOpacity={0.8}
-          >
-            {savingBatch ? (
-              <ActivityIndicator color="#ffffff" size="small" />
-            ) : (
-              <>
-                <SymbolView tintColor="#ffffff" name="checkmark.seal.fill" size={18} />
-                <ThemedText style={styles.submitBatchBtnText}>
-                  Submit {selectedClass?.class_name || 'Stream'} Roll-Call ({students.length})
-                </ThemedText>
-              </>
+        {/* Main Content: SectionList with Swipeable Rows */}
+        {loadingStudents ? (
+          <CustomLoader message="Loading class register..." />
+        ) : students.length === 0 ? (
+          <ThemedView type="backgroundElement" style={styles.emptyCard}>
+            <SymbolView tintColor={theme.textSecondary} name="person.slash" size={40} />
+            <ThemedText type="smallBold" style={{ marginTop: 10, fontSize: 16 }}>No Students Enrolled</ThemedText>
+            <ThemedText type="small" themeColor="textSecondary" style={{ textAlign: 'center', marginTop: 4 }}>
+              No students enrolled in {selectedClass?.class_name || 'this class stream'} yet.
+            </ThemedText>
+          </ThemedView>
+        ) : (
+          <SectionList
+            sections={sections}
+            keyExtractor={(item) => item.id.toString()}
+            contentContainerStyle={styles.listContent}
+            stickySectionHeadersEnabled={false}
+            renderSectionHeader={({ section: { title, data } }) => (
+              <View style={styles.sectionHeaderRow}>
+                <View style={styles.sectionBadge}>
+                  <ThemedText style={styles.sectionBadgeText}>{title}</ThemedText>
+                </View>
+                <ThemedText style={styles.sectionCountText}>{data.length} students</ThemedText>
+              </View>
             )}
-          </TouchableOpacity>
-        </View>
-      )}
-    </ThemedView>
+            renderItem={({ item }) => (
+              <Swipeable
+                renderLeftActions={() => renderLeftActions(item)}
+                renderRightActions={() => renderRightActions(item)}
+                onSwipeableOpen={(direction) => updateStatus(item.id, direction === 'left' ? 'present' : 'absent')}
+                friction={2}
+              >
+                <ThemedView type="backgroundElement" style={styles.studentCard}>
+                  {/* Top: Avatar, Name, Admission, Gender */}
+                  <View style={styles.cardHeader}>
+                    <View style={styles.avatarCircle}>
+                      <ThemedText style={styles.avatarText}>{getInitials(item.full_name)}</ThemedText>
+                    </View>
+                    <View style={styles.studentDetails}>
+                      <ThemedText type="smallBold" style={styles.studentName}>
+                        {item.full_name}
+                      </ThemedText>
+                      <ThemedText type="small" themeColor="textSecondary">
+                        Adm: {item.admission_number || `#${item.id}`} • {item.gender ? item.gender.toUpperCase() : 'STUDENT'}
+                      </ThemedText>
+                    </View>
+                  </View>
+
+                  {/* Status Toggle Buttons */}
+                  <View style={styles.statusButtonsRow}>
+                    {[
+                      { key: 'present', label: 'Present', color: '#34C759', icon: 'checkmark.circle.fill' },
+                      { key: 'late',    label: 'Late',    color: '#FF9500', icon: 'clock.fill' },
+                      { key: 'absent',  label: 'Absent',  color: '#FF3B30', icon: 'xmark.circle.fill' },
+                    ].map((btn) => {
+                      const isActive = item.status === btn.key;
+                      return (
+                        <TouchableOpacity
+                          key={btn.key}
+                          onPress={() => updateStatus(item.id, btn.key)}
+                          activeOpacity={0.7}
+                          style={[
+                            styles.statusBtn,
+                            isActive
+                              ? { backgroundColor: btn.color }
+                              : { backgroundColor: theme.backgroundSelected },
+                          ]}
+                        >
+                          <SymbolView
+                            name={btn.icon}
+                            size={14}
+                            tintColor={isActive ? '#FFFFFF' : btn.color}
+                          />
+                          <ThemedText
+                            style={[
+                              styles.statusBtnText,
+                              { color: isActive ? '#FFFFFF' : theme.text },
+                            ]}
+                          >
+                            {btn.label}
+                          </ThemedText>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+
+                  {/* Optional Remarks input */}
+                  <TextInput
+                    style={[styles.remarksInput, { color: theme.text, backgroundColor: theme.backgroundSelected }]}
+                    placeholder="Note (e.g. sick bay, excused)..."
+                    placeholderTextColor={theme.textSecondary}
+                    value={item.remarks}
+                    onChangeText={(txt) => updateRemarks(item.id, txt)}
+                  />
+                </ThemedView>
+              </Swipeable>
+            )}
+          />
+        )}
+
+        {/* Submit Floating Bottom Bar */}
+        {!loadingStudents && students.length > 0 && (
+          <View style={[styles.bottomBar, { backgroundColor: theme.surface, borderTopColor: theme.backgroundElement }]}>
+            <TouchableOpacity
+              style={styles.submitBtn}
+              onPress={submitBatchAttendance}
+              disabled={savingBatch}
+              activeOpacity={0.8}
+            >
+              {savingBatch ? (
+                <ActivityIndicator color="#ffffff" size="small" />
+              ) : (
+                <>
+                  <SymbolView tintColor="#ffffff" name="checkmark.seal.fill" size={18} />
+                  <ThemedText style={styles.submitBtnText}>
+                    Save Roll-Call ({students.length} Students)
+                  </ThemedText>
+                </>
+              )}
+            </TouchableOpacity>
+          </View>
+        )}
+      </ThemedView>
+    </GestureHandlerRootView>
   );
 }
 
@@ -300,31 +444,39 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
-  switcherContainer: {
+  topHeader: {
     paddingHorizontal: Spacing.three,
     paddingTop: Spacing.two,
-    gap: Spacing.one,
   },
-  metricsContainer: {
+  metricsWrapper: {
     paddingHorizontal: Spacing.three,
     paddingTop: Spacing.two,
-    gap: Spacing.two,
+    gap: 10,
   },
   statsRow: {
     flexDirection: 'row',
-    gap: 6,
+    gap: 8,
   },
-  statBox: {
+  statCard: {
     flex: 1,
-    paddingVertical: 8,
+    paddingVertical: 10,
     paddingHorizontal: 4,
-    borderRadius: 12,
+    borderRadius: 14,
     alignItems: 'center',
     gap: 2,
     borderWidth: 1,
-    borderColor: '#e2e8f01a',
+    borderColor: '#E2E8F0',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.04,
+    shadowRadius: 4,
+    elevation: 2,
   },
-  quickActionsRow: {
+  statCardActive: {
+    borderColor: '#14B8A6',
+    borderWidth: 1.5,
+  },
+  toolbarRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
@@ -332,108 +484,171 @@ const styles = StyleSheet.create({
   markAllBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
     borderRadius: 20,
-    gap: Spacing.one,
+    gap: 6,
     borderWidth: 1,
     borderColor: '#34C75940',
   },
   dateChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.one,
-  },
-  centerLoading: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  emptyCard: {
-    margin: Spacing.four,
-    padding: Spacing.four,
-    borderRadius: 16,
-    alignItems: 'center',
-    gap: Spacing.one,
-  },
-  listContent: {
-    padding: Spacing.three,
-    gap: Spacing.three,
-    paddingBottom: 120,
-  },
-  card: {
-    padding: Spacing.three,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: '#e2e8f01a',
-    gap: Spacing.two,
-  },
-  cardHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  studentInfoCol: {
-    gap: 2,
-  },
-  studentName: {
-    fontSize: 15,
-  },
-  statusRow: {
-    flexDirection: 'row',
-    gap: Spacing.two,
-    marginVertical: Spacing.half,
-  },
-  statusBtn: {
-    flex: 1,
-    minWidth: 0,
-    height: 40,
-    borderRadius: 10,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  remarksInput: {
-    height: 40,
-    borderWidth: 1,
-    borderRadius: 10,
-    paddingHorizontal: Spacing.two,
-    fontSize: 13,
-  },
-  footer: {
-    padding: Spacing.three,
-    borderTopWidth: 1,
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-  },
-  submitBatchBtn: {
-    backgroundColor: '#34C759',
-    height: 50,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
     borderRadius: 14,
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: Spacing.two,
+    gap: 6,
   },
-  submitBatchBtnText: {
-    color: '#ffffff',
-    fontSize: 15,
-    fontWeight: 'bold',
-  },
-  searchBarBox: {
+  searchBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: Spacing.two,
-    borderRadius: 10,
-    height: 40,
-    marginTop: Spacing.one,
-    gap: Spacing.one,
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    gap: 8,
     borderWidth: 1,
-    borderColor: '#e2e8f01a',
+    borderColor: '#E2E8F0',
   },
   searchInput: {
     flex: 1,
     fontSize: 13,
+    padding: 0,
+  },
+  listContent: {
+    paddingHorizontal: Spacing.three,
+    paddingBottom: 90,
+    paddingTop: Spacing.two,
+  },
+  sectionHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 12,
+    marginBottom: 8,
+  },
+  sectionBadge: {
+    backgroundColor: '#14B8A618',
+    width: 28,
+    height: 28,
+    borderRadius: 8,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  sectionBadgeText: {
+    color: '#14B8A6',
+    fontWeight: '800',
+    fontSize: 13,
+  },
+  sectionCountText: {
+    color: '#64748B',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  studentCard: {
+    borderRadius: 16,
+    padding: 12,
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
+    shadowRadius: 6,
+    elevation: 2,
+    gap: 10,
+  },
+  cardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  avatarCircle: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: '#14B8A620',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  avatarText: {
+    color: '#14B8A6',
+    fontWeight: '800',
+    fontSize: 13,
+  },
+  studentDetails: {
+    flex: 1,
+  },
+  studentName: {
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  statusButtonsRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  statusBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 7,
+    borderRadius: 12,
+  },
+  statusBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  remarksInput: {
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    fontSize: 12,
+  },
+  swipeAction: {
+    justifyContent: 'center',
+    alignItems: 'center',
+    width: 80,
+    borderRadius: 16,
+    marginBottom: 10,
+    gap: 4,
+  },
+  swipeActionText: {
+    color: '#ffffff',
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  emptyCard: {
+    margin: Spacing.four,
+    padding: Spacing.four,
+    borderRadius: 18,
+    alignItems: 'center',
+  },
+  bottomBar: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    padding: Spacing.three,
+    borderTopWidth: 1,
+  },
+  submitBtn: {
+    backgroundColor: '#14B8A6',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 14,
+    borderRadius: 14,
+    gap: 8,
+    shadowColor: '#14B8A6',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.25,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  submitBtnText: {
+    color: '#ffffff',
+    fontWeight: '800',
+    fontSize: 15,
   },
 });

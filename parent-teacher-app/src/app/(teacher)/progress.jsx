@@ -1,5 +1,19 @@
+// ============================================================
+// Teacher Progress & Marks Screen – Premium Design
+// Ugandan UNEB Grading (O-Level D1–F9 / A-Level Principal A–F)
+// Design: White elevated cards, modern chips, live grade badge
+// ============================================================
+
 import React, { useState, useEffect, useContext } from 'react';
-import { StyleSheet, ScrollView, TextInput, TouchableOpacity, Alert, View, ActivityIndicator } from 'react-native';
+import {
+  StyleSheet,
+  ScrollView,
+  TextInput,
+  TouchableOpacity,
+  Alert,
+  View,
+  ActivityIndicator,
+} from 'react-native';
 import { AuthContext } from '@/context/AuthContext';
 import { TeacherClassContext } from '@/context/TeacherClassContext';
 import { ActiveClassSelector } from '@/components/ActiveClassSelector';
@@ -9,7 +23,6 @@ import { useTheme } from '@/hooks/use-theme';
 import { Spacing } from '@/constants/theme';
 import { API_URL } from '@/constants/api';
 import { SymbolView } from 'expo-symbols';
-import { CustomLoader } from '@/components/CustomLoader';
 
 // Ugandan Secondary UNEB Grade Helper
 function calculateUgandanGrade(score, total, isALevel) {
@@ -21,24 +34,32 @@ function calculateUgandanGrade(score, total, isALevel) {
 
   if (isALevel) {
     if (pct >= 80) return { grade: 'A', label: 'Principal A (Distinction)', color: '#34C759' };
-    if (pct >= 70) return { grade: 'B', label: 'Principal B (Credit)', color: '#30B0C7' };
-    if (pct >= 60) return { grade: 'C', label: 'Principal C (Credit)', color: '#14B8A6' };
-    if (pct >= 50) return { grade: 'D', label: 'Principal D (Pass)', color: '#FF9500' };
-    if (pct >= 40) return { grade: 'E', label: 'Principal E (Pass)', color: '#FF9500' };
-    if (pct >= 35) return { grade: 'O', label: 'Subsidiary O', color: '#FF2D55' };
+    if (pct >= 70) return { grade: 'B', label: 'Principal B (Credit)',      color: '#30B0C7' };
+    if (pct >= 60) return { grade: 'C', label: 'Principal C (Credit)',      color: '#14B8A6' };
+    if (pct >= 50) return { grade: 'D', label: 'Principal D (Pass)',        color: '#FF9500' };
+    if (pct >= 40) return { grade: 'E', label: 'Principal E (Pass)',        color: '#FF9500' };
+    if (pct >= 35) return { grade: 'O', label: 'Subsidiary O',              color: '#FF2D55' };
     return { grade: 'F', label: 'Fail F', color: '#FF3B30' };
   } else {
     if (pct >= 80) return { grade: 'D1', label: 'Distinction 1', color: '#34C759' };
     if (pct >= 75) return { grade: 'D2', label: 'Distinction 2', color: '#30B0C7' };
-    if (pct >= 66) return { grade: 'C3', label: 'Credit 3', color: '#14B8A6' };
-    if (pct >= 60) return { grade: 'C4', label: 'Credit 4', color: '#14B8A6' };
-    if (pct >= 55) return { grade: 'C5', label: 'Credit 5', color: '#5856D6' };
-    if (pct >= 50) return { grade: 'C6', label: 'Credit 6', color: '#5856D6' };
-    if (pct >= 45) return { grade: 'P7', label: 'Pass 7', color: '#FF9500' };
-    if (pct >= 40) return { grade: 'P8', label: 'Pass 8', color: '#FF9500' };
+    if (pct >= 66) return { grade: 'C3', label: 'Credit 3',      color: '#14B8A6' };
+    if (pct >= 60) return { grade: 'C4', label: 'Credit 4',      color: '#14B8A6' };
+    if (pct >= 55) return { grade: 'C5', label: 'Credit 5',      color: '#6366F1' };
+    if (pct >= 50) return { grade: 'C6', label: 'Credit 6',      color: '#6366F1' };
+    if (pct >= 45) return { grade: 'P7', label: 'Pass 7',        color: '#FF9500' };
+    if (pct >= 40) return { grade: 'P8', label: 'Pass 8',        color: '#FF9500' };
     return { grade: 'F9', label: 'Fail 9', color: '#FF3B30' };
   }
 }
+
+const getInitials = (name) => {
+  if (!name) return 'ST';
+  const parts = name.trim().split(' ');
+  return parts.length >= 2
+    ? `${parts[0][0]}${parts[1][0]}`.toUpperCase()
+    : name.slice(0, 2).toUpperCase();
+};
 
 export default function RecordProgressScreen() {
   const { token } = useContext(AuthContext);
@@ -62,10 +83,10 @@ export default function RecordProgressScreen() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
 
-  const isALevel = selectedClass ? (selectedClass.grade_level >= 5) : false;
+  const isALevel = selectedClass ? selectedClass.grade_level >= 5 : false;
   const gradePreview = calculateUgandanGrade(marksObtained, totalMarks, isALevel);
 
-  // 1. Fetch live student roster, subjects, and recent class posts whenever selectedClass changes
+  // Fetch student roster, subjects, and recent class posts
   useEffect(() => {
     if (!selectedClass) return;
 
@@ -75,9 +96,18 @@ export default function RecordProgressScreen() {
       }
       try {
         const [rRes, sRes, pRes] = await Promise.all([
-          fetch(`${API_URL}/attendance/get_students_by_class.php?class_id=${selectedClass.id}`, { headers: { 'Authorization': `Bearer ${token}` } }),
-          fetch(`${API_URL}/progress/get_subjects.php?class_id=${selectedClass.id}`, { headers: { 'Authorization': `Bearer ${token}` } }),
-          fetch(`${API_URL}/progress/get_class_progress.php?class_id=${selectedClass.id}`, { headers: { 'Authorization': `Bearer ${token}` } })
+          fetch(
+            `${API_URL}/attendance/get_students_by_class.php?class_id=${selectedClass.id}`,
+            { headers: { Authorization: `Bearer ${token}` } }
+          ),
+          fetch(
+            `${API_URL}/progress/get_subjects.php?class_id=${selectedClass.id}`,
+            { headers: { Authorization: `Bearer ${token}` } }
+          ),
+          fetch(
+            `${API_URL}/progress/get_class_progress.php?class_id=${selectedClass.id}`,
+            { headers: { Authorization: `Bearer ${token}` } }
+          ),
         ]);
 
         if (rRes.ok) {
@@ -123,7 +153,8 @@ export default function RecordProgressScreen() {
       const payload = {
         student_id: selectedStudent.id,
         subject_id: selectedSubject.id,
-        assessment_name: assessmentName || `${selectedSubject.subject_name} (${assessmentType})`,
+        assessment_name:
+          assessmentName || `${selectedSubject.subject_name} (${assessmentType})`,
         assessment_type: assessmentType,
         marks_obtained: parseFloat(marksObtained),
         total_marks: parseFloat(totalMarks || '100'),
@@ -135,7 +166,7 @@ export default function RecordProgressScreen() {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`,
+          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify(payload),
       });
@@ -150,17 +181,19 @@ export default function RecordProgressScreen() {
         'Assessment Score Posted',
         `Score posted successfully!\n\nStudent: ${selectedStudent.full_name}\nSubject: ${selectedSubject.subject_name}\nScore: ${marksObtained}/${totalMarks}\nUNEB Grade: ${data.grade}\n📢 Parent notified instantly!`
       );
-      
+
       setMarksObtained('');
       setRemarks('');
 
       // Refresh recent posts list
-      const pRes = await fetch(`${API_URL}/progress/get_class_progress.php?class_id=${selectedClass.id}`, { headers: { 'Authorization': `Bearer ${token}` } });
+      const pRes = await fetch(
+        `${API_URL}/progress/get_class_progress.php?class_id=${selectedClass.id}`,
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
       if (pRes.ok) {
         const pData = await pRes.json();
         if (Array.isArray(pData)) setRecentPosts(pData);
       }
-
     } catch (err) {
       Alert.alert('Submission Error', err.message || 'Failed to submit assessment grade.');
     } finally {
@@ -168,416 +201,646 @@ export default function RecordProgressScreen() {
     }
   };
 
+  const filteredStudents = students.filter(
+    (s) =>
+      (s.full_name && s.full_name.toLowerCase().includes(searchQuery.toLowerCase())) ||
+      (s.admission_number && s.admission_number.toLowerCase().includes(searchQuery.toLowerCase()))
+  );
+
   if (loading) {
     return (
       <ThemedView style={styles.loadingContainer}>
         <ActivityIndicator size="large" color="#14B8A6" />
+        <ThemedText style={styles.loadingText}>Loading assessment data…</ThemedText>
       </ThemedView>
     );
   }
 
   return (
-    <ScrollView style={[styles.container, { backgroundColor: theme.background }]}>
-      <View style={styles.form}>
-        <View style={styles.header}>
-          <ThemedText type="subtitle">Secondary Assessment & Marks</ThemedText>
-          <ThemedText type="small" themeColor="textSecondary">
-            Post term evaluation scores & UNEB marks (O-Level D1–F9 / A-Level A–F).
-          </ThemedText>
-        </View>
+    <ScrollView
+      style={[styles.container, { backgroundColor: theme.background }]}
+      showsVerticalScrollIndicator={false}
+      contentContainerStyle={styles.scrollContent}
+    >
+      {/* Stream Selector Header */}
+      <View style={styles.headerBlock}>
+        <ActiveClassSelector title="ACTIVE SECONDARY STREAM" />
+      </View>
 
-        {/* 1. Global Active Secondary Class Switcher */}
-        <ActiveClassSelector title="1. ACTIVE SECONDARY STREAM" />
-
-        {/* 2. Subject Picker */}
-        <ThemedText style={styles.label}>2. SELECT SUBJECT</ThemedText>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsRow}>
-          {subjects.map((sub) => {
-            const isSelected = selectedSubject?.id === sub.id;
-            return (
-              <TouchableOpacity
-                key={sub.id}
-                onPress={() => setSelectedSubject(sub)}
-                activeOpacity={0.7}
-                style={[
-                  styles.chip,
-                  {
-                    backgroundColor: isSelected ? '#5856D6' : theme.backgroundElement,
-                    borderColor: isSelected ? '#5856D6' : theme.backgroundSelected,
-                  },
-                ]}
-              >
-                <ThemedText type="smallBold" style={{ color: isSelected ? '#ffffff' : theme.text }}>
-                  {sub.subject_name}
-                </ThemedText>
-              </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
-
-        {/* 3. Student Picker */}
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          <ThemedText style={styles.label}>3. SELECT STUDENT</ThemedText>
-        </View>
-
-        {students.length > 0 && (
-          <View style={[styles.searchBarBox, { backgroundColor: theme.backgroundElement }]}>
-            <SymbolView tintColor={theme.textSecondary} name="magnifyingglass" size={14} />
-            <TextInput
-              style={[styles.searchInput, { color: theme.text }]}
-              placeholder="Search student by name or adm no..."
-              placeholderTextColor={theme.textSecondary}
-              value={searchQuery}
-              onChangeText={setSearchQuery}
-            />
-            {searchQuery.length > 0 && (
-              <TouchableOpacity onPress={() => setSearchQuery('')}>
-                <SymbolView tintColor={theme.textSecondary} name="xmark.circle.fill" size={14} />
-              </TouchableOpacity>
-            )}
+      {/* Entry Form Card */}
+      <ThemedView type="backgroundElement" style={styles.card}>
+        <View style={styles.cardHeaderRow}>
+          <View style={styles.cardIconBox}>
+            <SymbolView name="plus.square.fill" size={20} tintColor="#14B8A6" />
           </View>
-        )}
-
-        {students.length === 0 ? (
-          <ThemedView type="backgroundElement" style={styles.emptyBox}>
+          <View style={{ flex: 1 }}>
+            <ThemedText style={styles.cardTitle}>Record Student Marks</ThemedText>
             <ThemedText type="small" themeColor="textSecondary">
-              No students enrolled in {selectedClass?.class_name || 'this class'} yet.
+              {isALevel ? "A'Level UACE (A–F Scale)" : "O'Level UCE (D1–F9 Scale)"}
             </ThemedText>
-          </ThemedView>
-        ) : (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsRow}>
-            {students
-              .filter(s =>
-                (s.full_name && s.full_name.toLowerCase().includes(searchQuery.toLowerCase())) ||
-                (s.admission_number && s.admission_number.toLowerCase().includes(searchQuery.toLowerCase()))
-              )
-              .map((stu) => {
-                const isSelected = selectedStudent?.id === stu.id;
-                return (
-                  <TouchableOpacity
-                    key={stu.id}
-                    onPress={() => setSelectedStudent(stu)}
-                    activeOpacity={0.7}
+          </View>
+        </View>
+
+        {/* 1. Subject Picker */}
+        <View style={styles.formSection}>
+          <ThemedText style={styles.sectionLabel}>1. SELECT SUBJECT</ThemedText>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.chipsRow}
+          >
+            {subjects.map((sub) => {
+              const isSelected = selectedSubject?.id === sub.id;
+              return (
+                <TouchableOpacity
+                  key={sub.id}
+                  onPress={() => setSelectedSubject(sub)}
+                  activeOpacity={0.7}
+                  style={[
+                    styles.chip,
+                    isSelected ? styles.chipActiveSubject : styles.chipInactive,
+                  ]}
+                >
+                  <ThemedText
                     style={[
-                      styles.chip,
-                      {
-                        backgroundColor: isSelected ? '#34C759' : theme.backgroundElement,
-                        borderColor: isSelected ? '#34C759' : theme.backgroundSelected,
-                      },
+                      styles.chipText,
+                      isSelected && { color: '#ffffff', fontWeight: '700' },
                     ]}
                   >
-                    <ThemedText type="smallBold" style={{ color: isSelected ? '#ffffff' : theme.text }}>
-                      {stu.full_name}
-                    </ThemedText>
-                  </TouchableOpacity>
-                );
-              })}
+                    {sub.subject_name}
+                  </ThemedText>
+                </TouchableOpacity>
+              );
+            })}
           </ScrollView>
-        )}
+        </View>
 
-        {/* 4. Assessment Type Category */}
-        <ThemedText style={styles.label}>4. ASSESSMENT EVALUATION PERIOD</ThemedText>
-        <View style={styles.categoryRow}>
-          {[
-            { id: 'BOT', label: 'BOT (Beginning of Term)' },
-            { id: 'MOT', label: 'MOT (Middle of Term)' },
-            { id: 'EOT', label: 'EOT (End of Term)' },
-            { id: 'Continuous', label: 'Continuous Evaluation' },
-          ].map((cat) => {
-            const isSelected = assessmentType === cat.id;
-            return (
-              <TouchableOpacity
-                key={cat.id}
-                onPress={() => setAssessmentType(cat.id)}
-                style={[
-                  styles.catChip,
-                  {
-                    backgroundColor: isSelected ? '#14B8A6' : theme.backgroundElement,
-                    borderColor: isSelected ? '#14B8A6' : theme.backgroundSelected,
-                  },
-                ]}
-              >
-                <ThemedText
-                  type="smallBold"
-                  style={{ color: isSelected ? '#ffffff' : theme.text, fontSize: 11 }}
+        {/* 2. Student Picker */}
+        <View style={styles.formSection}>
+          <View style={styles.sectionHeaderLine}>
+            <ThemedText style={styles.sectionLabel}>2. SELECT STUDENT</ThemedText>
+            {selectedStudent && (
+              <ThemedText style={styles.selectedStudentBadge}>
+                {selectedStudent.full_name}
+              </ThemedText>
+            )}
+          </View>
+
+          {students.length > 5 && (
+            <View style={[styles.searchBox, { backgroundColor: theme.backgroundSelected }]}>
+              <SymbolView tintColor={theme.textSecondary} name="magnifyingglass" size={14} />
+              <TextInput
+                style={[styles.searchInput, { color: theme.text }]}
+                placeholder="Search student name..."
+                placeholderTextColor={theme.textSecondary}
+                value={searchQuery}
+                onChangeText={setSearchQuery}
+              />
+              {searchQuery.length > 0 && (
+                <TouchableOpacity onPress={() => setSearchQuery('')}>
+                  <SymbolView tintColor={theme.textSecondary} name="xmark.circle.fill" size={14} />
+                </TouchableOpacity>
+              )}
+            </View>
+          )}
+
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.chipsRow}
+          >
+            {filteredStudents.map((stu) => {
+              const isSelected = selectedStudent?.id === stu.id;
+              return (
+                <TouchableOpacity
+                  key={stu.id}
+                  onPress={() => setSelectedStudent(stu)}
+                  activeOpacity={0.7}
+                  style={[
+                    styles.studentChip,
+                    isSelected ? styles.studentChipActive : styles.chipInactive,
+                  ]}
                 >
-                  {cat.label}
-                </ThemedText>
-              </TouchableOpacity>
-            );
-          })}
+                  <View
+                    style={[
+                      styles.studentChipAvatar,
+                      isSelected && { backgroundColor: '#ffffff' },
+                    ]}
+                  >
+                    <ThemedText
+                      style={[
+                        styles.studentChipAvatarText,
+                        isSelected && { color: '#14B8A6' },
+                      ]}
+                    >
+                      {getInitials(stu.full_name)}
+                    </ThemedText>
+                  </View>
+                  <ThemedText
+                    style={[
+                      styles.chipText,
+                      isSelected && { color: '#ffffff', fontWeight: '700' },
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {stu.full_name.split(' ')[0]}
+                  </ThemedText>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
         </View>
 
-        {/* 5. Assessment Details & Live UNEB Grade Preview */}
-        <ThemedText style={styles.label}>ASSESSMENT TITLE</ThemedText>
-        <TextInput
-          style={[styles.input, { color: theme.text, backgroundColor: theme.backgroundElement, borderColor: theme.backgroundSelected }]}
-          placeholder="e.g. Term 1 Physics Paper 1 Exam"
-          placeholderTextColor={theme.textSecondary}
-          value={assessmentName}
-          onChangeText={setAssessmentName}
-        />
-
-        <View style={styles.row}>
-          <View style={styles.col}>
-            <ThemedText style={styles.label}>MARKS OBTAINED</ThemedText>
-            <TextInput
-              style={[styles.input, { color: theme.text, backgroundColor: theme.backgroundElement, borderColor: theme.backgroundSelected }]}
-              placeholder="e.g. 78.5"
-              placeholderTextColor={theme.textSecondary}
-              value={marksObtained}
-              onChangeText={setMarksObtained}
-              keyboardType="numeric"
-            />
-          </View>
-
-          <View style={styles.col}>
-            <ThemedText style={styles.label}>TOTAL MARKS</ThemedText>
-            <TextInput
-              style={[styles.input, { color: theme.text, backgroundColor: theme.backgroundElement, borderColor: theme.backgroundSelected }]}
-              placeholder="100"
-              placeholderTextColor={theme.textSecondary}
-              value={totalMarks}
-              onChangeText={setTotalMarks}
-              keyboardType="numeric"
-            />
+        {/* 3. Assessment Period */}
+        <View style={styles.formSection}>
+          <ThemedText style={styles.sectionLabel}>3. ASSESSMENT PERIOD</ThemedText>
+          <View style={styles.periodRow}>
+            {[
+              { id: 'BOT', label: 'BOT', desc: 'Beginning' },
+              { id: 'MOT', label: 'MOT', desc: 'Mid-Term' },
+              { id: 'EOT', label: 'EOT', desc: 'End of Term' },
+              { id: 'Continuous', label: 'C.A.', desc: 'Continuous' },
+            ].map((period) => {
+              const isSelected = assessmentType === period.id;
+              return (
+                <TouchableOpacity
+                  key={period.id}
+                  onPress={() => setAssessmentType(period.id)}
+                  style={[
+                    styles.periodBtn,
+                    isSelected ? styles.periodBtnActive : styles.chipInactive,
+                  ]}
+                >
+                  <ThemedText
+                    style={[
+                      styles.periodBtnTitle,
+                      isSelected && { color: '#ffffff' },
+                    ]}
+                  >
+                    {period.label}
+                  </ThemedText>
+                  <ThemedText
+                    style={[
+                      styles.periodBtnDesc,
+                      isSelected && { color: '#ffffffbb' },
+                    ]}
+                  >
+                    {period.desc}
+                  </ThemedText>
+                </TouchableOpacity>
+              );
+            })}
           </View>
         </View>
 
-        {/* Live UNEB Grade Indicator Banner */}
+        {/* 4. Assessment Name & Marks */}
+        <View style={styles.formSection}>
+          <ThemedText style={styles.sectionLabel}>4. MARKS ENTRY</ThemedText>
+          <TextInput
+            style={[
+              styles.input,
+              { color: theme.text, backgroundColor: theme.backgroundSelected },
+            ]}
+            placeholder="Assessment Title (e.g. Paper 1 Theory)..."
+            placeholderTextColor={theme.textSecondary}
+            value={assessmentName}
+            onChangeText={setAssessmentName}
+          />
+
+          <View style={styles.marksRow}>
+            <View style={styles.markCol}>
+              <ThemedText style={styles.markLabel}>Score Obtained</ThemedText>
+              <TextInput
+                style={[
+                  styles.scoreInput,
+                  { color: theme.text, backgroundColor: theme.backgroundSelected },
+                ]}
+                placeholder="e.g. 78"
+                placeholderTextColor={theme.textSecondary}
+                value={marksObtained}
+                onChangeText={setMarksObtained}
+                keyboardType="numeric"
+              />
+            </View>
+
+            <View style={styles.scoreDivider}>
+              <ThemedText style={styles.scoreDividerText}>/</ThemedText>
+            </View>
+
+            <View style={styles.markCol}>
+              <ThemedText style={styles.markLabel}>Total Marks</ThemedText>
+              <TextInput
+                style={[
+                  styles.scoreInput,
+                  { color: theme.text, backgroundColor: theme.backgroundSelected },
+                ]}
+                placeholder="100"
+                placeholderTextColor={theme.textSecondary}
+                value={totalMarks}
+                onChangeText={setTotalMarks}
+                keyboardType="numeric"
+              />
+            </View>
+          </View>
+        </View>
+
+        {/* Live UNEB Grade Banner */}
         {gradePreview && (
-          <View style={[styles.gradePreviewCard, { borderColor: gradePreview.color + '60' }]}>
-            <View style={styles.gradePreviewLeft}>
-              <View style={[styles.gradeBadge, { backgroundColor: gradePreview.color }]}>
-                <ThemedText style={styles.gradeBadgeText}>{gradePreview.grade}</ThemedText>
-              </View>
-              <View>
-                <ThemedText type="smallBold" style={{ color: gradePreview.color }}>
-                  {gradePreview.label}
-                </ThemedText>
-                <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 11 }}>
-                  Percentage: {((parseFloat(marksObtained) / parseFloat(totalMarks || '100')) * 100).toFixed(1)}% ({isALevel ? 'A-Level UACE Scale' : 'O-Level UCE Scale'})
-                </ThemedText>
-              </View>
+          <View
+            style={[
+              styles.gradeCard,
+              { backgroundColor: gradePreview.color + '15', borderColor: gradePreview.color + '40' },
+            ]}
+          >
+            <View style={[styles.gradeBadge, { backgroundColor: gradePreview.color }]}>
+              <ThemedText style={styles.gradeBadgeText}>{gradePreview.grade}</ThemedText>
+            </View>
+            <View style={{ flex: 1 }}>
+              <ThemedText style={[styles.gradeLabel, { color: gradePreview.color }]}>
+                {gradePreview.label}
+              </ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                {((parseFloat(marksObtained) / parseFloat(totalMarks || '100')) * 100).toFixed(1)}% UNEB Standard
+              </ThemedText>
             </View>
           </View>
         )}
 
-        <ThemedText style={styles.label}>TEACHER EVALUATION & REMARKS</ThemedText>
-        <TextInput
-          style={[styles.textArea, { color: theme.text, backgroundColor: theme.backgroundElement, borderColor: theme.backgroundSelected }]}
-          placeholder="Write evaluation comments for student and parent..."
-          placeholderTextColor={theme.textSecondary}
-          multiline
-          numberOfLines={3}
-          value={remarks}
-          onChangeText={setRemarks}
-        />
+        {/* Teacher Remarks */}
+        <View style={styles.formSection}>
+          <ThemedText style={styles.sectionLabel}>TEACHER REMARKS</ThemedText>
+          <TextInput
+            style={[
+              styles.textArea,
+              { color: theme.text, backgroundColor: theme.backgroundSelected },
+            ]}
+            placeholder="Comments on student performance..."
+            placeholderTextColor={theme.textSecondary}
+            multiline
+            numberOfLines={3}
+            value={remarks}
+            onChangeText={setRemarks}
+          />
+        </View>
 
-        <TouchableOpacity style={styles.submitButton} onPress={handleSubmit} disabled={submitting} activeOpacity={0.8}>
+        {/* Submit Button */}
+        <TouchableOpacity
+          style={styles.submitBtn}
+          onPress={handleSubmit}
+          disabled={submitting}
+          activeOpacity={0.8}
+        >
           {submitting ? (
-            <ActivityIndicator color="#ffffff" />
+            <ActivityIndicator color="#ffffff" size="small" />
           ) : (
             <>
-              <SymbolView tintColor="#ffffff" name="square.and.pencil" size={16} />
-              <ThemedText style={styles.submitText}>Post Assessment Score & Notify Parent</ThemedText>
+              <SymbolView tintColor="#ffffff" name="square.and.pencil" size={18} />
+              <ThemedText style={styles.submitBtnText}>Post Score & Notify Parent</ThemedText>
             </>
           )}
         </TouchableOpacity>
+      </ThemedView>
 
-        {/* Recent Stream Assessment History */}
-        {recentPosts.length > 0 && (
-          <View style={styles.recentSection}>
-            <ThemedText type="smallBold" style={styles.label}>
-              RECENTLY POSTED SCORES ({selectedClass?.class_name})
+      {/* Recent Scores History */}
+      {recentPosts.length > 0 && (
+        <View style={styles.historySection}>
+          <View style={styles.historyHeader}>
+            <ThemedText style={styles.historyHeaderTitle}>RECENT CLASS ASSESSMENTS</ThemedText>
+            <ThemedText type="small" style={{ color: '#14B8A6', fontWeight: '700' }}>
+              {recentPosts.length} Posted
             </ThemedText>
-            {recentPosts.slice(0, 5).map((post) => (
-              <ThemedView key={post.id} type="backgroundElement" style={styles.historyCard}>
-                <View style={styles.historyRow}>
-                  <View style={styles.historyLeft}>
-                    <ThemedText type="smallBold">{post.student_name}</ThemedText>
-                    <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 11 }}>
-                      {post.subject_name} • {post.assessment_name}
-                    </ThemedText>
-                  </View>
-                  <View style={styles.historyRight}>
-                    <View style={styles.miniGradePill}>
-                      <ThemedText type="smallBold" style={{ color: '#14B8A6', fontSize: 11 }}>
-                        {post.grade} ({post.marks_obtained}/{post.total_marks})
-                      </ThemedText>
-                    </View>
-                    <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 10 }}>
-                      {post.assessment_date}
-                    </ThemedText>
-                  </View>
-                </View>
-              </ThemedView>
-            ))}
           </View>
-        )}
-      </View>
+
+          {recentPosts.slice(0, 8).map((post) => (
+            <ThemedView key={post.id} type="backgroundElement" style={styles.historyCard}>
+              <View style={styles.historyCardHeader}>
+                <View style={styles.historyAvatar}>
+                  <ThemedText style={styles.historyAvatarText}>
+                    {getInitials(post.student_name)}
+                  </ThemedText>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <ThemedText style={styles.historyStudentName}>
+                    {post.student_name}
+                  </ThemedText>
+                  <ThemedText type="small" themeColor="textSecondary">
+                    {post.subject_name} • {post.assessment_name}
+                  </ThemedText>
+                </View>
+                <View style={[styles.historyGradePill, { backgroundColor: '#14B8A618' }]}>
+                  <ThemedText style={styles.historyGradePillText}>
+                    {post.grade || `${post.marks_obtained}/${post.total_marks}`}
+                  </ThemedText>
+                </View>
+              </View>
+            </ThemedView>
+          ))}
+        </View>
+      )}
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
+  container: { flex: 1 },
+  scrollContent: { paddingBottom: 40 },
+  headerBlock: {
+    paddingHorizontal: Spacing.three,
+    paddingTop: Spacing.two,
   },
   loadingContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
+    gap: 12,
   },
-  form: {
-    padding: Spacing.three,
-    gap: Spacing.two,
-    paddingBottom: 100,
-  },
-  header: {
-    marginBottom: Spacing.one,
-    gap: Spacing.half,
-  },
-  label: {
-    fontSize: 11,
-    fontWeight: 'bold',
-    letterSpacing: 1,
-    marginTop: Spacing.one,
-  },
-  chipsRow: {
-    flexDirection: 'row',
-    gap: Spacing.two,
-    paddingVertical: Spacing.half,
-  },
-  chip: {
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two,
+  loadingText: { color: '#64748B', fontSize: 14 },
+  card: {
+    marginHorizontal: Spacing.three,
+    marginTop: Spacing.two,
     borderRadius: 20,
-    borderWidth: 1,
-  },
-  categoryRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: Spacing.two,
-  },
-  catChip: {
-    paddingHorizontal: Spacing.two,
-    paddingVertical: Spacing.two,
-    borderRadius: 12,
-    borderWidth: 1,
-  },
-  emptyBox: {
     padding: Spacing.three,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 3,
+    gap: 16,
+  },
+  cardHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E2E8F0',
+    paddingBottom: 12,
+  },
+  cardIconBox: {
+    width: 40,
+    height: 40,
     borderRadius: 12,
+    backgroundColor: '#14B8A615',
+    justifyContent: 'center',
     alignItems: 'center',
   },
-  input: {
-    height: 48,
-    borderWidth: 1,
-    borderRadius: 10,
-    paddingHorizontal: Spacing.three,
-    fontSize: 14,
+  cardTitle: {
+    fontSize: 16,
+    fontWeight: '800',
   },
-  row: {
-    flexDirection: 'row',
-    gap: Spacing.two,
+  formSection: {
+    gap: 8,
   },
-  col: {
-    flex: 1,
-    gap: 2,
+  sectionLabel: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#64748B',
+    letterSpacing: 0.5,
   },
-  gradePreviewCard: {
+  sectionHeaderLine: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    padding: Spacing.three,
-    borderRadius: 14,
-    borderWidth: 1.5,
-    backgroundColor: '#14B8A60A',
-    marginVertical: Spacing.one,
   },
-  gradePreviewLeft: {
+  selectedStudentBadge: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#14B8A6',
+  },
+  chipsRow: {
+    gap: 8,
+    paddingVertical: 2,
+  },
+  chip: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  chipActiveSubject: {
+    backgroundColor: '#6366F1',
+    borderColor: '#6366F1',
+  },
+  chipInactive: {
+    backgroundColor: '#F1F5F9',
+  },
+  chipText: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  studentChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.three,
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  studentChipActive: {
+    backgroundColor: '#14B8A6',
+    borderColor: '#14B8A6',
+  },
+  studentChipAvatar: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: '#14B8A620',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  studentChipAvatarText: {
+    fontSize: 9,
+    fontWeight: '800',
+    color: '#14B8A6',
+  },
+  searchBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    gap: 6,
+    marginBottom: 6,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 12,
+    padding: 0,
+  },
+  periodRow: {
+    flexDirection: 'row',
+    gap: 6,
+  },
+  periodBtn: {
+    flex: 1,
+    borderRadius: 12,
+    paddingVertical: 8,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    gap: 2,
+  },
+  periodBtnActive: {
+    backgroundColor: '#14B8A6',
+    borderColor: '#14B8A6',
+  },
+  periodBtnTitle: {
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  periodBtnDesc: {
+    fontSize: 9,
+    color: '#64748B',
+  },
+  input: {
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 13,
+  },
+  marksRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  markCol: {
+    flex: 1,
+    gap: 4,
+  },
+  markLabel: {
+    fontSize: 11,
+    color: '#64748B',
+    fontWeight: '600',
+  },
+  scoreInput: {
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 16,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  scoreDivider: {
+    paddingTop: 16,
+  },
+  scoreDividerText: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: '#64748B',
+  },
+  gradeCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 12,
+    borderRadius: 14,
+    borderWidth: 1,
   },
   gradeBadge: {
     width: 44,
     height: 44,
-    borderRadius: 22,
+    borderRadius: 12,
     justifyContent: 'center',
     alignItems: 'center',
   },
   gradeBadgeText: {
     color: '#ffffff',
     fontSize: 18,
-    fontWeight: 'bold',
+    fontWeight: '900',
+  },
+  gradeLabel: {
+    fontSize: 13,
+    fontWeight: '800',
   },
   textArea: {
-    height: 80,
-    borderWidth: 1,
-    borderRadius: 10,
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two,
-    fontSize: 14,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    fontSize: 13,
+    minHeight: 65,
     textAlignVertical: 'top',
   },
-  submitButton: {
+  submitBtn: {
     backgroundColor: '#14B8A6',
-    height: 52,
-    borderRadius: 14,
-    justifyContent: 'center',
-    alignItems: 'center',
     flexDirection: 'row',
-    gap: Spacing.two,
-    marginTop: Spacing.two,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 14,
+    borderRadius: 14,
+    gap: 8,
+    shadowColor: '#14B8A6',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.25,
+    shadowRadius: 8,
+    elevation: 4,
   },
-  submitText: {
+  submitBtnText: {
     color: '#ffffff',
-    fontWeight: 'bold',
-    fontSize: 15,
+    fontWeight: '800',
+    fontSize: 14,
   },
-  recentSection: {
+  historySection: {
+    marginHorizontal: Spacing.three,
     marginTop: Spacing.three,
-    gap: Spacing.two,
+    gap: 10,
   },
-  historyCard: {
-    padding: Spacing.three,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#e2e8f01a',
-  },
-  historyRow: {
+  historyHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    marginBottom: 4,
   },
-  historyLeft: {
-    gap: 2,
+  historyHeaderTitle: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#64748B',
+    letterSpacing: 0.5,
   },
-  historyRight: {
-    alignItems: 'flex-end',
-    gap: 2,
+  historyCard: {
+    borderRadius: 16,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.04,
+    shadowRadius: 4,
+    elevation: 2,
   },
-  miniGradePill: {
-    backgroundColor: '#14B8A61A',
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 8,
-  },
-  searchBarBox: {
+  historyCardHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: Spacing.two,
-    borderRadius: 8,
-    height: 38,
-    marginBottom: Spacing.one,
-    gap: Spacing.one,
-    borderWidth: 1,
-    borderColor: '#e2e8f01a',
+    gap: 10,
   },
-  searchInput: {
-    flex: 1,
+  historyAvatar: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#6366F118',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  historyAvatarText: {
+    color: '#6366F1',
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  historyStudentName: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  historyGradePill: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 10,
+  },
+  historyGradePillText: {
+    color: '#14B8A6',
+    fontWeight: '800',
     fontSize: 12,
   },
 });

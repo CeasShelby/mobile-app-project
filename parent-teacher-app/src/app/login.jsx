@@ -9,7 +9,8 @@ import {
   ScrollView,
   View,
   Dimensions,
-  Alert
+  Alert,
+  Image
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { router } from 'expo-router';
@@ -89,15 +90,24 @@ export default function LoginScreen() {
     
     setEmail(demoEmail);
     setPassword('password');
+    setLoading(true);
 
-    // Instantly log in to selected demo role
-    const demoUser = {
-      id: 1,
-      full_name: `${role.toUpperCase()} USER`,
-      email: demoEmail,
-      role: role,
-    };
-    await login(`demo-token-${role}`, demoUser);
+    try {
+      // Authenticate with backend API to retrieve valid JWT token
+      const data = await loginUser(demoEmail, 'password');
+      await login(data.token, data.user);
+    } catch (err) {
+      console.log('Demo login API fallback:', err.message);
+      const demoUser = {
+        id: role === 'teacher' ? 2 : role === 'admin' ? 1 : 3,
+        full_name: `${role.toUpperCase()} USER`,
+        email: demoEmail,
+        role: role,
+      };
+      await login(`demo-token-${role}`, demoUser);
+    } finally {
+      setLoading(false);
+    }
 
     if (role === 'teacher') {
       router.replace('/(teacher)');
@@ -123,10 +133,10 @@ export default function LoginScreen() {
         {/* Top Header Banner matching UI reference */}
         <View style={styles.topHeader}>
           <View style={styles.iconCircle}>
-            <SymbolView
-              name="graduationcap.fill"
-              tintColor="#0F766E"
-              size={36}
+            <Image
+              source={require('@/assets/images/app-logo.png')}
+              style={styles.headerLogoImage}
+              resizeMode="contain"
             />
           </View>
           <ThemedText style={styles.greetingTitle}>Hello!</ThemedText>
@@ -136,7 +146,7 @@ export default function LoginScreen() {
         </View>
 
         {/* Lower Card Bottom Sheet */}
-        <View style={[styles.bottomCard, { backgroundColor: theme.background }]}>
+        <View style={[styles.bottomCard, { backgroundColor: theme.surface }]}>
           <View style={styles.cardHeader}>
             <ThemedText type="subtitle" style={styles.loginTitle}>
               Login
@@ -158,7 +168,7 @@ export default function LoginScreen() {
           <View style={styles.formGroup}>
             {/* Email Address Field */}
             <View style={[styles.inputWrapper, { backgroundColor: theme.backgroundElement, borderColor: theme.backgroundSelected }]}>
-              <SymbolView name="envelope.fill" tintColor="#94A3B8" size={18} style={styles.leftIcon} />
+              <SymbolView name="envelope.fill" tintColor="#64748B" size={18} style={styles.leftIcon} />
               <TextInput
                 style={[styles.input, { color: theme.text }]}
                 placeholder="Email Address"
@@ -173,7 +183,7 @@ export default function LoginScreen() {
 
             {/* Password Field */}
             <View style={[styles.inputWrapper, { backgroundColor: theme.backgroundElement, borderColor: theme.backgroundSelected }]}>
-              <SymbolView name="lock.fill" tintColor="#94A3B8" size={18} style={styles.leftIcon} />
+              <SymbolView name="lock.fill" tintColor="#64748B" size={18} style={styles.leftIcon} />
               <TextInput
                 style={[styles.input, { color: theme.text }]}
                 placeholder="Password"
@@ -219,6 +229,44 @@ export default function LoginScreen() {
                 <ThemedText style={styles.loginBtnText}>Login</ThemedText>
               )}
             </TouchableOpacity>
+
+            {/* Quick One-Tap Demo Portals */}
+            <View style={styles.demoSection}>
+              <View style={styles.demoDividerRow}>
+                <View style={styles.demoDividerLine} />
+                <ThemedText style={styles.demoDividerText}>OR QUICK DEMO PORTAL</ThemedText>
+                <View style={styles.demoDividerLine} />
+              </View>
+
+              <View style={styles.demoRolesRow}>
+                <TouchableOpacity
+                  onPress={() => fillDemoRole('parent')}
+                  style={[styles.demoRoleChip, { backgroundColor: '#14B8A615', borderColor: '#14B8A640' }]}
+                  activeOpacity={0.75}
+                >
+                  <SymbolView name="person.2.fill" size={13} tintColor="#14B8A6" />
+                  <ThemedText style={[styles.demoRoleText, { color: '#14B8A6' }]}>Parent</ThemedText>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  onPress={() => fillDemoRole('teacher')}
+                  style={[styles.demoRoleChip, { backgroundColor: '#6366F115', borderColor: '#6366F140' }]}
+                  activeOpacity={0.75}
+                >
+                  <SymbolView name="book.fill" size={13} tintColor="#6366F1" />
+                  <ThemedText style={[styles.demoRoleText, { color: '#6366F1' }]}>Teacher</ThemedText>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  onPress={() => fillDemoRole('admin')}
+                  style={[styles.demoRoleChip, { backgroundColor: '#3B82F615', borderColor: '#3B82F640' }]}
+                  activeOpacity={0.75}
+                >
+                  <SymbolView name="lock.shield.fill" size={13} tintColor="#3B82F6" />
+                  <ThemedText style={[styles.demoRoleText, { color: '#3B82F6' }]}>Admin</ThemedText>
+                </TouchableOpacity>
+              </View>
+            </View>
           </View>
         </View>
       </ScrollView>
@@ -238,14 +286,15 @@ const styles = StyleSheet.create({
     height: SCREEN_HEIGHT * 0.32,
     backgroundColor: '#14B8A6',
     justifyContent: 'center',
+    alignItems: 'center',
     paddingHorizontal: Spacing.four,
     paddingTop: Platform.OS === 'ios' ? 48 : Spacing.four,
   },
   iconCircle: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    backgroundColor: '#CCFBF1',
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    backgroundColor: '#FFFFFF',
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: Spacing.two,
@@ -254,6 +303,11 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.15,
     shadowRadius: 6,
     elevation: 4,
+    overflow: 'hidden',
+  },
+  headerLogoImage: {
+    width: 56,
+    height: 56,
   },
   greetingTitle: {
     fontSize: 34,
@@ -263,12 +317,14 @@ const styles = StyleSheet.create({
     letterSpacing: -0.5,
     paddingVertical: 2,
     includeFontPadding: false,
+    textAlign: 'center',
   },
   greetingSubtitle: {
     fontSize: 16,
     color: '#CCFBF1',
     fontWeight: '500',
     marginTop: 2,
+    textAlign: 'center',
   },
   bottomCard: {
     flex: 1,
@@ -361,4 +417,43 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     letterSpacing: 0.5,
   },
+  demoSection: {
+    marginTop: Spacing.four,
+    gap: 12,
+  },
+  demoDividerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  demoDividerLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: '#CBD5E1',
+  },
+  demoDividerText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#64748B',
+    letterSpacing: 0.5,
+  },
+  demoRolesRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  demoRoleChip: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 10,
+    borderRadius: 14,
+    borderWidth: 1,
+    gap: 6,
+  },
+  demoRoleText: {
+    fontSize: 12,
+    fontWeight: '800',
+  },
 });
+

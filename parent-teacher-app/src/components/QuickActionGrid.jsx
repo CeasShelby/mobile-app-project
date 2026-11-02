@@ -37,7 +37,10 @@ export function QuickActionGrid({ sectionTitle, sectionIcon = 'apps.fill', items
   const theme = useTheme();
 
   return (
-    <ThemedView type="backgroundElement" style={[styles.cardWrapper, { borderColor: '#e2e8f01a' }]}>
+    <ThemedView
+      type="backgroundElement"
+      style={[styles.cardWrapper, { borderColor: theme.border, shadowColor: '#0F172A' }]}
+    >
       {sectionTitle ? (
         <View style={styles.sectionHeaderRow}>
           <View style={[styles.sectionIconBadge, { backgroundColor: '#14B8A620' }]}>
@@ -71,6 +74,10 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     borderWidth: 1,
     gap: Spacing.three,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 2,
   },
   sectionHeaderRow: {
     flexDirection: 'row',

@@ -33,8 +33,8 @@ const getApiUrl = () => {
     }
   }
 
-  // Manual fallback: update this to match your PC's Wi-Fi IP if auto-detect fails
-  // Find your IP: open Command Prompt → type ipconfig → look for IPv4 Address
+  // Manual fallback
+
   const FALLBACK_IP = '192.168.0.121';
   console.log('[LOCAL API] Using fallback IP:', FALLBACK_IP);
   return `http://${FALLBACK_IP}${BACKEND_PATH}`;

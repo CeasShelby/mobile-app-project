@@ -118,9 +118,13 @@ function getHomeroomTeacherForClass($pdo, $classId) {
  * @return array List of assigned classes
  */
 function getTeacherAssignedClasses($pdo, $teacherId) {
+    // student_count is computed live so the app can show "N Students" per class.
+    $countSql = "(SELECT COUNT(*) FROM students s
+                  WHERE s.class_id = c.id AND (s.status = 'active' OR s.status IS NULL)) AS student_count";
+
     try {
         $stmt = $pdo->prepare("
-            SELECT DISTINCT c.* 
+            SELECT DISTINCT c.*, {$countSql}
             FROM classes c
             JOIN teacher_classes tc ON c.id = tc.class_id
             WHERE tc.teacher_id = ?
@@ -135,7 +139,7 @@ function getTeacherAssignedClasses($pdo, $teacherId) {
 
     try {
         $stmt = $pdo->prepare("
-            SELECT c.* 
+            SELECT c.*, {$countSql}
             FROM classes c
             WHERE c.teacher_id = ?
             ORDER BY c.class_name ASC

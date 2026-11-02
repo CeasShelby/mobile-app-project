@@ -26,7 +26,7 @@ try {
         $linkedStudents = getLinkedStudentsForParent($pdo, $parentId);
 
         if (empty($linkedStudents)) {
-            sendError('No linked student records found for your parent account.', 404);
+            sendError('No linked student records found for your parent account.', null, 404);
             exit();
         }
 
@@ -35,21 +35,21 @@ try {
         } else {
             $isLinked = verifyParentStudentRelationship($pdo, $parentId, $studentId);
             if (!$isLinked) {
-                sendError('Unauthorized access: This student is not linked to your parent account.', 403);
+                sendError('Unauthorized access: This student is not linked to your parent account.', null, 403);
                 exit();
             }
         }
     }
 
     if ($studentId <= 0) {
-        sendError('Missing or invalid student_id parameter.', 400);
+        sendError('Missing or invalid student_id parameter.', null, 400);
         exit();
     }
 
     // 4. Fetch Student Profile Details via Model Function
-    $student = findStudentById($pdo, $studentId);
+    $student = getStudentById($pdo, $studentId);
     if (!$student) {
-        sendError('Student record not found.', 404);
+        sendError('Student record not found.', null, 404);
         exit();
     }
 
@@ -112,5 +112,5 @@ try {
     ], 'Student profile loaded successfully');
 
 } catch (Exception $e) {
-    sendError('Failed to load student profile: ' . $e->getMessage(), 500);
+    sendError('Failed to load student profile: ' . $e->getMessage(), null, 500);
 }

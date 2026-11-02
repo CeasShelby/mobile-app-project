@@ -42,7 +42,7 @@ CREATE TABLE `users` (
   `phone_number` VARCHAR(50) DEFAULT NULL,
   `role` ENUM('admin', 'teacher', 'parent') NOT NULL,
   `status` ENUM('active', 'inactive', 'suspended') DEFAULT 'active',
-  `profile_picture` VARCHAR(255) DEFAULT NULL,
+  `profile_picture` LONGTEXT DEFAULT NULL,
   `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   INDEX `idx_users_email` (`email`),

@@ -1,20 +1,23 @@
 // ============================================================
-// Teacher Noticeboard & Stream Announcement Screen
-// File: parent-teacher-app/src/app/(teacher)/notifications.jsx
-// Rationale: eSkooly-styled Noticeboard for teachers to publish and manage announcements
+// Teacher Noticeboard & School Feed – Premium Design
+// Grouped by Date (SectionList) + Swipeable Remove Action
+// Design: White elevated cards, teal accents, publish form
 // ============================================================
 
 import React, { useState, useEffect, useContext } from 'react';
 import {
   StyleSheet,
-  FlatList,
+  SectionList,
   TextInput,
   TouchableOpacity,
   View,
   ActivityIndicator,
   Alert,
   RefreshControl,
+  Platform,
 } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import Swipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 import { AuthContext } from '@/context/AuthContext';
 import { TeacherClassContext } from '@/context/TeacherClassContext';
 import { useSync } from '@/context/SyncContext';
@@ -26,24 +29,41 @@ import { Spacing } from '@/constants/theme';
 import { API_URL } from '@/constants/api';
 import { SymbolView } from 'expo-symbols';
 
-// Sample fallback notices matching eSkooly design
 const FALLBACK_NOTICES = [
   {
     id: 1,
-    title: 'This is a sample notice 1 for demo',
-    content: 'End of term examinations timetable has been finalized for all streams. Please ensure all student assignments are graded.',
+    title: 'End of Term Examinations Schedule',
+    content:
+      'End of term examinations timetable has been finalized for all streams. Please ensure all student assignments and internal assessments are recorded in the portal.',
     author_name: 'School Admin',
     class_name: null,
     created_at: '15 Aug, 2026',
   },
   {
     id: 2,
-    title: 'This is another sample notice 2',
-    content: 'Teacher-Parent consultation meeting is scheduled for next Friday. Please review your class attendance records.',
+    title: 'Teacher-Parent Consultation Meeting',
+    content:
+      'Teacher-Parent consultation meeting is scheduled for next Friday. Please review your class attendance records and UNEB grade marks in advance.',
     author_name: 'Head Teacher',
     class_name: 'Senior 3',
     created_at: '15 Aug, 2026',
   },
+];
+
+const groupByDate = (items) => {
+  const map = {};
+  items.forEach((item) => {
+    const key = item.created_at || 'Recent';
+    if (!map[key]) map[key] = [];
+    map[key].push(item);
+  });
+  return Object.entries(map).map(([title, data]) => ({ title, data }));
+};
+
+const FILTER_TABS = [
+  { key: 'all',    label: 'All Notices',  icon: 'list.bullet' },
+  { key: 'stream', label: 'My Stream',    icon: 'person.3.fill' },
+  { key: 'school', label: 'School-Wide',  icon: 'building.columns.fill' },
 ];
 
 export default function TeacherNotificationsScreen() {
@@ -56,10 +76,11 @@ export default function TeacherNotificationsScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
+  const [showCreateForm, setShowCreateForm] = useState(false);
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
   const [targetScope, setTargetScope] = useState('stream'); // 'stream' or 'school'
-  const [activeFilter, setActiveFilter] = useState('all');   // 'all', 'school', 'stream'
+  const [activeFilter, setActiveFilter] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [expandedNoticeId, setExpandedNoticeId] = useState(null);
@@ -71,7 +92,7 @@ export default function TeacherNotificationsScreen() {
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`,
+          Authorization: `Bearer ${token}`,
         },
       });
 
@@ -97,42 +118,42 @@ export default function TeacherNotificationsScreen() {
     }
   };
 
-  const handleDeleteNotice = async (id) => {
-    Alert.alert(
-      'Delete Notice',
-      'Are you sure you want to remove this notice?',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: async () => {
-            setAnnouncements((prev) => prev.filter((a) => a.id !== id));
-            try {
-              await fetch(`${API_URL}/notifications/delete_announcement.php`, {
-                method: 'POST',
-                headers: {
-                  'Content-Type': 'application/json',
-                  'Authorization': `Bearer ${token}`,
-                },
-                body: JSON.stringify({ id }),
-              });
-            } catch (err) {
-              console.log('Failed to delete notice:', err.message);
-            }
-          },
-        },
-      ]
-    );
-  };
-
   useEffect(() => {
     fetchAnnouncements();
   }, [token]);
 
+  const handleDeleteNotice = async (id) => {
+    const performDelete = async () => {
+      setAnnouncements((prev) => prev.filter((a) => a.id !== id));
+      try {
+        await fetch(`${API_URL}/notifications/delete_announcement.php`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ id }),
+        });
+      } catch (err) {
+        console.log('Failed to delete notice:', err.message);
+      }
+    };
+
+    if (Platform.OS === 'web') {
+      if (window.confirm('Are you sure you want to remove this notice?')) {
+        performDelete();
+      }
+    } else {
+      Alert.alert('Remove Notice', 'Are you sure you want to remove this bulletin?', [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Delete', style: 'destructive', onPress: performDelete },
+      ]);
+    }
+  };
+
   const handleCreateAnnouncement = async () => {
     if (!title.trim() || !content.trim()) {
-      Alert.alert('Validation Error', 'Please enter both a notice title and description.');
+      Alert.alert('Validation Error', 'Please enter both an announcement title and description.');
       return;
     }
 
@@ -144,7 +165,7 @@ export default function TeacherNotificationsScreen() {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`,
+          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
           title: title.trim(),
@@ -155,35 +176,40 @@ export default function TeacherNotificationsScreen() {
       });
 
       const resJson = await response.json();
-
       if (!response.ok || resJson.status === 'error') {
         throw new Error(resJson.message || 'Failed to post announcement');
       }
 
       Alert.alert(
         'Notice Published',
-        `Announcement posted successfully to ${targetScope === 'stream' ? (selectedClass?.class_name || 'Selected Class') : 'School-Wide Board'}.`
+        `Announcement posted to ${
+          targetScope === 'stream'
+            ? selectedClass?.class_name || 'Selected Class'
+            : 'School Noticeboard'
+        }.`
       );
       setTitle('');
       setContent('');
+      setShowCreateForm(false);
       fetchAnnouncements();
     } catch (err) {
-      console.warn('Backend creation notice:', err.message);
-
       const mockNotice = {
         id: Date.now(),
         title: title.trim(),
         content: content.trim(),
         target_audience: 'all',
-        class_name: targetScope === 'stream' ? (selectedClass?.class_name || 'Class Stream') : null,
+        class_name:
+          targetScope === 'stream'
+            ? selectedClass?.class_name || 'Class Stream'
+            : null,
         author_name: user?.full_name || 'Teacher',
         created_at: new Date().toISOString().substring(0, 10),
       };
       setAnnouncements((prev) => [mockNotice, ...prev]);
-
       Alert.alert('Notice Published', 'Announcement added to noticeboard locally.');
       setTitle('');
       setContent('');
+      setShowCreateForm(false);
     } finally {
       setSubmitting(false);
     }
@@ -207,487 +233,565 @@ export default function TeacherNotificationsScreen() {
     return matchesCategory && matchesSearch;
   });
 
-  const toggleNotice = (id) => {
-    setExpandedNoticeId((prev) => (prev === id ? null : id));
-  };
+  const sections = groupByDate(filteredAnnouncements);
 
-  if (loading && announcements.length === 0) {
-    return (
-      <ThemedView style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#2563EB" />
-        <ThemedText type="small" themeColor="textSecondary" style={{ marginTop: 8 }}>
-          Loading Noticeboard...
-        </ThemedText>
-      </ThemedView>
-    );
-  }
+  const renderRightActions = (item) => (
+    <TouchableOpacity
+      onPress={() => handleDeleteNotice(item.id)}
+      style={styles.swipeDeleteBtn}
+      activeOpacity={0.8}
+    >
+      <SymbolView tintColor="#ffffff" name="trash.fill" size={20} />
+      <ThemedText style={styles.swipeDeleteText}>Remove</ThemedText>
+    </TouchableOpacity>
+  );
 
   return (
-    <ThemedView style={[styles.container, { backgroundColor: theme.background }]}>
-      <ActiveClassSelector />
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <ThemedView style={[styles.container, { backgroundColor: theme.background }]}>
+        {/* Stream Selector Header */}
+        <View style={styles.topHeader}>
+          <ActiveClassSelector title="TEACHER NOTICEBOARD" />
+        </View>
 
-      <FlatList
-        data={filteredAnnouncements}
-        keyExtractor={(item) => item.id.toString()}
-        contentContainerStyle={styles.listContent}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={() => {
-              setRefreshing(true);
-              fetchAnnouncements();
-            }}
-            tintColor="#2563EB"
-          />
-        }
-        ListHeaderComponent={
-          <View style={styles.headerWrapper}>
-            {/* Top eSkooly Hero Banner */}
-            <View style={styles.heroBanner}>
-              <ThemedText style={styles.heroTitle}>Noticeboard</ThemedText>
-              <ThemedText style={styles.heroBreadcrumb}>Home / Teacher Noticeboard</ThemedText>
-            </View>
-
-            {/* Main Outer Card with Blue Header Bar */}
-            <View style={[styles.mainCard, { backgroundColor: theme.backgroundElement, borderColor: theme.backgroundSelected }]}>
-              <View style={styles.cardTopHeaderBar}>
-                <ThemedText style={styles.cardTopTitle}>Notice Board</ThemedText>
-                <TouchableOpacity
-                  onPress={() => {
-                    markNotificationsRead();
-                    Alert.alert('✅ Marked as Read', 'All notifications cleared.');
-                  }}
-                  style={styles.markReadChip}
-                >
-                  <SymbolView name="checkmark.circle.fill" tintColor="#FFFFFF" size={12} />
-                  <ThemedText style={styles.markReadText}>Mark Read</ThemedText>
+        {/* Toolbar: Search, Filters, and New Announcement Button */}
+        <View style={styles.toolbarWrapper}>
+          {/* Search bar row */}
+          <View style={styles.searchRow}>
+            <View style={[styles.searchBar, { backgroundColor: theme.backgroundElement }]}>
+              <SymbolView tintColor="#64748B" name="magnifyingglass" size={14} />
+              <TextInput
+                style={[styles.searchInput, { color: theme.text }]}
+                placeholder="Search notices, keywords…"
+                placeholderTextColor="#64748B"
+                value={searchQuery}
+                onChangeText={setSearchQuery}
+              />
+              {searchQuery.length > 0 && (
+                <TouchableOpacity onPress={() => setSearchQuery('')}>
+                  <SymbolView tintColor="#64748B" name="xmark.circle.fill" size={14} />
                 </TouchableOpacity>
-              </View>
-
-              {/* Publisher Section Inside Card */}
-              <View style={styles.publishBox}>
-                <ThemedText type="smallBold" style={{ color: '#2563EB', marginBottom: Spacing.one }}>
-                  Publish Stream / School Notice
-                </ThemedText>
-
-                <TextInput
-                  style={[styles.input, { color: theme.text, borderColor: theme.backgroundSelected }]}
-                  placeholder="Notice Title (e.g. BOT Exam Schedule)"
-                  placeholderTextColor={theme.textSecondary}
-                  value={title}
-                  onChangeText={setTitle}
-                />
-
-                <TextInput
-                  style={[styles.textArea, { color: theme.text, borderColor: theme.backgroundSelected }]}
-                  placeholder="Announcement details..."
-                  placeholderTextColor={theme.textSecondary}
-                  multiline
-                  numberOfLines={3}
-                  value={content}
-                  onChangeText={setContent}
-                />
-
-                {/* Scope Selection Pills */}
-                <View style={styles.scopeRow}>
-                  <ThemedText type="small" style={styles.scopeLabel}>Scope:</ThemedText>
-                  <TouchableOpacity
-                    onPress={() => setTargetScope('stream')}
-                    style={[
-                      styles.scopeBtn,
-                      targetScope === 'stream' ? { backgroundColor: '#8B5CF6' } : { backgroundColor: theme.backgroundSelected }
-                    ]}
-                  >
-                    <ThemedText style={[styles.scopeBtnText, { color: targetScope === 'stream' ? '#fff' : theme.text }]}>
-                      {selectedClass ? selectedClass.class_name : 'Class Stream'}
-                    </ThemedText>
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
-                    onPress={() => setTargetScope('school')}
-                    style={[
-                      styles.scopeBtn,
-                      targetScope === 'school' ? { backgroundColor: '#2563EB' } : { backgroundColor: theme.backgroundSelected }
-                    ]}
-                  >
-                    <ThemedText style={[styles.scopeBtnText, { color: targetScope === 'school' ? '#fff' : theme.text }]}>
-                      School-Wide
-                    </ThemedText>
-                  </TouchableOpacity>
-                </View>
-
-                <TouchableOpacity
-                  onPress={handleCreateAnnouncement}
-                  style={[styles.submitButton, { backgroundColor: '#2563EB' }]}
-                  disabled={submitting}
-                  activeOpacity={0.85}
-                >
-                  {submitting ? (
-                    <ActivityIndicator color="#ffffff" size="small" />
-                  ) : (
-                    <>
-                      <SymbolView tintColor="#ffffff" name="megaphone.fill" size={14} style={{ marginRight: 6 }} />
-                      <ThemedText style={styles.submitBtnText}>Publish Announcement</ThemedText>
-                    </>
-                  )}
-                </TouchableOpacity>
-              </View>
-
-              {/* Search Bar & Filter Controls */}
-              <View style={styles.controlsPadding}>
-                <View style={[styles.searchBarBox, { backgroundColor: theme.background, borderColor: theme.backgroundSelected }]}>
-                  <SymbolView tintColor="#2563EB" name="magnifyingglass" size={14} />
-                  <TextInput
-                    style={[styles.searchInput, { color: theme.text }]}
-                    placeholder="Search notice title or content..."
-                    placeholderTextColor={theme.textSecondary}
-                    value={searchQuery}
-                    onChangeText={setSearchQuery}
-                  />
-                  {searchQuery.length > 0 && (
-                    <TouchableOpacity onPress={() => setSearchQuery('')}>
-                      <SymbolView tintColor={theme.textSecondary} name="xmark.circle.fill" size={14} />
-                    </TouchableOpacity>
-                  )}
-                </View>
-
-                <View style={styles.filterRow}>
-                  {[
-                    { key: 'all', label: 'All Notices' },
-                    { key: 'school', label: 'School Bulletins' },
-                    { key: 'stream', label: 'Class Stream' },
-                  ].map((tab) => {
-                    const isActive = activeFilter === tab.key;
-                    return (
-                      <TouchableOpacity
-                        key={tab.key}
-                        onPress={() => setActiveFilter(tab.key)}
-                        style={[
-                          styles.filterTab,
-                          isActive ? { backgroundColor: '#2563EB' } : { backgroundColor: theme.backgroundSelected }
-                        ]}
-                      >
-                        <ThemedText style={[styles.filterTabText, { color: isActive ? '#FFF' : theme.text }]}>
-                          {tab.label}
-                        </ThemedText>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
-              </View>
-            </View>
-          </View>
-        }
-        renderItem={({ item }) => {
-          const isExpanded = expandedNoticeId === item.id;
-          return (
-            <View style={[styles.noticeItemCard, { backgroundColor: theme.backgroundElement, borderColor: theme.backgroundSelected }]}>
-              <ThemedText style={styles.itemTitleText}>{item.title}</ThemedText>
-
-              <ThemedText style={styles.publishedDateText}>
-                Published: {item.created_at || '15 Aug, 2026'}
-              </ThemedText>
-
-              <TouchableOpacity
-                onPress={() => toggleNotice(item.id)}
-                activeOpacity={0.7}
-                style={[
-                  styles.readMoreBtn,
-                  isExpanded ? { borderColor: '#2563EB', backgroundColor: '#2563EB10' } : { borderColor: '#7C3AED' }
-                ]}
-              >
-                <SymbolView
-                  name={isExpanded ? "minus.circle.fill" : "plus.circle.fill"}
-                  tintColor={isExpanded ? "#2563EB" : "#7C3AED"}
-                  size={14}
-                  style={{ marginRight: 4 }}
-                />
-                <ThemedText style={[styles.readMoreText, { color: isExpanded ? '#2563EB' : '#7C3AED' }]}>
-                  {isExpanded ? 'LESS DETAILS' : 'READ MORE'}
-                </ThemedText>
-              </TouchableOpacity>
-
-              {isExpanded && (
-                <View style={[styles.expandedContentBox, { borderColor: theme.backgroundSelected }]}>
-                  <ThemedText style={styles.noticeBodyText}>{item.content}</ThemedText>
-
-                  <View style={styles.noticeMetaRow}>
-                    <ThemedText style={styles.authorText}>
-                      Author: <ThemedText style={{ fontWeight: '700' }}>{item.author_name || 'Teacher'}</ThemedText>
-                    </ThemedText>
-
-                    {item.class_name && (
-                      <View style={styles.classBadge}>
-                        <ThemedText style={styles.classBadgeText}>{item.class_name}</ThemedText>
-                      </View>
-                    )}
-
-                    <TouchableOpacity
-                      onPress={() => handleDeleteNotice(item.id)}
-                      style={styles.deleteBtn}
-                    >
-                      <SymbolView name="trash.fill" tintColor="#EF4444" size={14} />
-                      <ThemedText style={styles.deleteBtnText}>Remove</ThemedText>
-                    </TouchableOpacity>
-                  </View>
-                </View>
               )}
             </View>
-          );
-        }}
-        ListEmptyComponent={
-          <View style={styles.emptyContainer}>
-            <SymbolView tintColor={theme.textSecondary} name="bell.slash.fill" size={36} />
-            <ThemedText type="small" themeColor="textSecondary" style={{ marginTop: 8 }}>
-              No active notices in this category.
-            </ThemedText>
+
+            <TouchableOpacity
+              onPress={() => setShowCreateForm((prev) => !prev)}
+              style={[
+                styles.composeBtn,
+                { backgroundColor: showCreateForm ? '#FF3B3015' : '#14B8A615' },
+              ]}
+              activeOpacity={0.7}
+            >
+              <SymbolView
+                tintColor={showCreateForm ? '#FF3B30' : '#14B8A6'}
+                name={showCreateForm ? 'xmark' : 'plus'}
+                size={16}
+              />
+              <ThemedText
+                style={[
+                  styles.composeBtnText,
+                  { color: showCreateForm ? '#FF3B30' : '#14B8A6' },
+                ]}
+              >
+                {showCreateForm ? 'Close' : 'Post Notice'}
+              </ThemedText>
+            </TouchableOpacity>
           </View>
-        }
-      />
-    </ThemedView>
+
+          {/* Post Notice Form Card (when expanded) */}
+          {showCreateForm && (
+            <ThemedView type="backgroundElement" style={styles.createCard}>
+              <ThemedText style={styles.createTitle}>Publish New Announcement</ThemedText>
+
+              {/* Scope Selector */}
+              <View style={styles.scopeRow}>
+                <TouchableOpacity
+                  onPress={() => setTargetScope('stream')}
+                  style={[
+                    styles.scopeBtn,
+                    targetScope === 'stream' ? styles.scopeBtnActive : styles.scopeBtnInactive,
+                  ]}
+                  activeOpacity={0.7}
+                >
+                  <SymbolView
+                    name="person.3.fill"
+                    size={14}
+                    tintColor={targetScope === 'stream' ? '#ffffff' : '#14B8A6'}
+                  />
+                  <ThemedText
+                    style={[
+                      styles.scopeBtnText,
+                      targetScope === 'stream' && { color: '#ffffff' },
+                    ]}
+                  >
+                    {selectedClass?.class_name || 'My Class Stream'}
+                  </ThemedText>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  onPress={() => setTargetScope('school')}
+                  style={[
+                    styles.scopeBtn,
+                    targetScope === 'school' ? styles.scopeBtnActive : styles.scopeBtnInactive,
+                  ]}
+                  activeOpacity={0.7}
+                >
+                  <SymbolView
+                    name="building.columns.fill"
+                    size={14}
+                    tintColor={targetScope === 'school' ? '#ffffff' : '#14B8A6'}
+                  />
+                  <ThemedText
+                    style={[
+                      styles.scopeBtnText,
+                      targetScope === 'school' && { color: '#ffffff' },
+                    ]}
+                  >
+                    School-Wide Board
+                  </ThemedText>
+                </TouchableOpacity>
+              </View>
+
+              <TextInput
+                style={[styles.input, { color: theme.text, backgroundColor: theme.backgroundSelected }]}
+                placeholder="Notice headline..."
+                placeholderTextColor="#64748B"
+                value={title}
+                onChangeText={setTitle}
+              />
+
+              <TextInput
+                style={[styles.textArea, { color: theme.text, backgroundColor: theme.backgroundSelected }]}
+                placeholder="Full notice message for parents and students..."
+                placeholderTextColor="#64748B"
+                multiline
+                numberOfLines={3}
+                value={content}
+                onChangeText={setContent}
+              />
+
+              <TouchableOpacity
+                style={styles.publishBtn}
+                onPress={handleCreateAnnouncement}
+                disabled={submitting}
+                activeOpacity={0.8}
+              >
+                {submitting ? (
+                  <ActivityIndicator color="#ffffff" size="small" />
+                ) : (
+                  <>
+                    <SymbolView tintColor="#ffffff" name="paperplane.fill" size={16} />
+                    <ThemedText style={styles.publishBtnText}>Publish Bulletin</ThemedText>
+                  </>
+                )}
+              </TouchableOpacity>
+            </ThemedView>
+          )}
+
+          {/* Filter Pills */}
+          <View style={styles.filterRow}>
+            {FILTER_TABS.map((tab) => {
+              const active = activeFilter === tab.key;
+              return (
+                <TouchableOpacity
+                  key={tab.key}
+                  onPress={() => setActiveFilter(tab.key)}
+                  style={[styles.filterTab, active && styles.filterTabActive]}
+                  activeOpacity={0.75}
+                >
+                  <SymbolView
+                    name={tab.icon}
+                    size={13}
+                    tintColor={active ? '#ffffff' : '#94A3B8'}
+                  />
+                  <ThemedText
+                    style={[styles.filterTabText, active && styles.filterTabTextActive]}
+                  >
+                    {tab.label}
+                  </ThemedText>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </View>
+
+        {/* Notices Feed */}
+        {loading && announcements.length === 0 ? (
+          <View style={styles.centerLoading}>
+            <ActivityIndicator size="large" color="#14B8A6" />
+            <ThemedText style={styles.loadingText}>Loading bulletins…</ThemedText>
+          </View>
+        ) : (
+          <SectionList
+            sections={sections}
+            keyExtractor={(item) => item.id.toString()}
+            contentContainerStyle={styles.listContent}
+            refreshControl={
+              <RefreshControl
+                refreshing={refreshing}
+                onRefresh={() => {
+                  setRefreshing(true);
+                  fetchAnnouncements();
+                }}
+                tintColor="#14B8A6"
+              />
+            }
+            stickySectionHeadersEnabled={false}
+            renderSectionHeader={({ section: { title } }) => (
+              <View style={styles.sectionHeader}>
+                <ThemedText style={styles.sectionHeaderTitle}>{title}</ThemedText>
+              </View>
+            )}
+            renderItem={({ item }) => {
+              const isExpanded = expandedNoticeId === item.id;
+              const isStreamNotice = !!item.class_name;
+
+              return (
+                <Swipeable
+                  renderRightActions={() => renderRightActions(item)}
+                  friction={2}
+                >
+                  <TouchableOpacity
+                    onPress={() =>
+                      setExpandedNoticeId((prev) => (prev === item.id ? null : item.id))
+                    }
+                    activeOpacity={0.85}
+                  >
+                    <ThemedView type="backgroundElement" style={styles.noticeCard}>
+                      <View style={styles.cardTopRow}>
+                        <View style={styles.cardHeaderLeft}>
+                          <View
+                            style={[
+                              styles.iconBox,
+                              { backgroundColor: isStreamNotice ? '#6366F115' : '#14B8A615' },
+                            ]}
+                          >
+                            <SymbolView
+                              name={isStreamNotice ? 'person.3.fill' : 'megaphone.fill'}
+                              size={16}
+                              tintColor={isStreamNotice ? '#6366F1' : '#14B8A6'}
+                            />
+                          </View>
+
+                          <View style={{ flex: 1 }}>
+                            <ThemedText style={styles.noticeTitle}>
+                              {item.title}
+                            </ThemedText>
+                            <ThemedText type="small" themeColor="textSecondary">
+                              {item.author_name || 'Faculty'} · {item.class_name || 'School-Wide'}
+                            </ThemedText>
+                          </View>
+                        </View>
+
+                        <SymbolView
+                          tintColor="#64748B"
+                          name={isExpanded ? 'chevron.up' : 'chevron.down'}
+                          size={14}
+                        />
+                      </View>
+
+                      {/* Content Preview / Full */}
+                      <ThemedText
+                        style={styles.noticeBody}
+                        numberOfLines={isExpanded ? undefined : 2}
+                      >
+                        {item.content}
+                      </ThemedText>
+
+                      {/* Card Footer */}
+                      <View style={styles.cardFooter}>
+                        <View style={[styles.targetBadge, { backgroundColor: isStreamNotice ? '#6366F115' : '#14B8A615' }]}>
+                          <ThemedText
+                            style={[
+                              styles.targetBadgeText,
+                              { color: isStreamNotice ? '#6366F1' : '#14B8A6' },
+                            ]}
+                          >
+                            {isStreamNotice ? item.class_name : 'General Bulletin'}
+                          </ThemedText>
+                        </View>
+
+                        <ThemedText style={styles.swipeHintText}>
+                          Swipe to remove →
+                        </ThemedText>
+                      </View>
+                    </ThemedView>
+                  </TouchableOpacity>
+                </Swipeable>
+              );
+            }}
+            ListEmptyComponent={
+              !loading && (
+                <ThemedView type="backgroundElement" style={styles.emptyCard}>
+                  <SymbolView tintColor="#64748B" name="bell.slash" size={36} />
+                  <ThemedText style={styles.emptyTitle}>No Announcements</ThemedText>
+                  <ThemedText style={styles.emptySub}>
+                    No notices match your current stream or filter.
+                  </ThemedText>
+                </ThemedView>
+              )
+            }
+          />
+        )}
+      </ThemedView>
+    </GestureHandlerRootView>
   );
 }
 
 const styles = StyleSheet.create({
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  container: {
-    flex: 1,
-  },
-  listContent: {
-    paddingBottom: Spacing.six,
-  },
-  headerWrapper: {
-    marginBottom: Spacing.three,
-  },
-  heroBanner: {
-    backgroundColor: '#1E3A8A',
-    paddingHorizontal: Spacing.four,
-    paddingVertical: Spacing.four,
-  },
-  heroTitle: {
-    fontSize: 28,
-    fontWeight: '800',
-    color: '#FFFFFF',
-    letterSpacing: -0.5,
-  },
-  heroBreadcrumb: {
-    fontSize: 13,
-    color: '#93C5FD',
-    marginTop: 4,
-    fontWeight: '500',
-  },
-  mainCard: {
-    marginHorizontal: Spacing.three,
-    marginTop: -Spacing.two,
-    borderRadius: 16,
-    borderWidth: 1,
-    overflow: 'hidden',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 4,
-  },
-  cardTopHeaderBar: {
-    backgroundColor: '#3B82F6',
+  container: { flex: 1 },
+  topHeader: {
     paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two,
+    paddingTop: Spacing.two,
+  },
+  toolbarWrapper: {
+    paddingHorizontal: Spacing.three,
+    paddingTop: Spacing.two,
+    gap: 10,
+  },
+  searchRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: 8,
   },
-  cardTopTitle: {
-    color: '#FFFFFF',
-    fontSize: 18,
-    fontWeight: '800',
-  },
-  markReadChip: {
+  searchBar: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    backgroundColor: '#FFFFFF25',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 12,
-  },
-  markReadText: {
-    color: '#FFFFFF',
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  publishBox: {
-    padding: Spacing.three,
-    borderBottomWidth: 1,
-    borderBottomColor: '#E2E8F033',
-    gap: Spacing.two,
-  },
-  input: {
-    height: 44,
-    borderWidth: 1,
-    borderRadius: 10,
-    paddingHorizontal: Spacing.two,
-    fontSize: 14,
-  },
-  textArea: {
-    minHeight: 70,
-    borderWidth: 1,
-    borderRadius: 10,
-    paddingHorizontal: Spacing.two,
-    paddingVertical: Spacing.two,
-    fontSize: 14,
-    textAlignVertical: 'top',
-  },
-  scopeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.one,
-  },
-  scopeLabel: {
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  scopeBtn: {
+    borderRadius: 14,
     paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 12,
-  },
-  scopeBtnText: {
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  submitButton: {
-    height: 44,
-    borderRadius: 22,
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginTop: 4,
-  },
-  submitBtnText: {
-    color: '#FFFFFF',
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  controlsPadding: {
-    padding: Spacing.three,
-    gap: Spacing.two,
-  },
-  searchBarBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: Spacing.two,
-    borderRadius: 10,
-    height: 42,
+    height: 38,
+    gap: 8,
     borderWidth: 1,
-    gap: Spacing.one,
+    borderColor: '#E2E8F0',
   },
   searchInput: {
     flex: 1,
     fontSize: 13,
+    padding: 0,
+  },
+  composeBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    height: 38,
+    borderRadius: 14,
+    gap: 6,
+  },
+  composeBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  createCard: {
+    borderRadius: 18,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    gap: 10,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 6,
+    elevation: 3,
+  },
+  createTitle: {
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  scopeRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  scopeBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 8,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  scopeBtnActive: {
+    backgroundColor: '#14B8A6',
+    borderColor: '#14B8A6',
+  },
+  scopeBtnInactive: {
+    backgroundColor: '#F1F5F9',
+    borderColor: '#E2E8F0',
+  },
+  scopeBtnText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#14B8A6',
+  },
+  input: {
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    fontSize: 13,
+  },
+  textArea: {
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    fontSize: 13,
+    minHeight: 60,
+    textAlignVertical: 'top',
+  },
+  publishBtn: {
+    backgroundColor: '#14B8A6',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 10,
+    borderRadius: 12,
+    gap: 8,
+  },
+  publishBtnText: {
+    color: '#ffffff',
+    fontWeight: '800',
+    fontSize: 13,
   },
   filterRow: {
     flexDirection: 'row',
-    gap: Spacing.one,
+    gap: 8,
   },
   filterTab: {
-    flex: 1,
-    paddingVertical: 8,
-    borderRadius: 10,
+    flexDirection: 'row',
     alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 14,
+    backgroundColor: '#F1F5F9',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  filterTabActive: {
+    backgroundColor: '#14B8A6',
+    borderColor: '#14B8A6',
   },
   filterTabText: {
     fontSize: 11,
     fontWeight: '700',
+    color: '#64748B',
   },
-  noticeItemCard: {
-    marginHorizontal: Spacing.three,
-    marginBottom: Spacing.two,
-    padding: Spacing.four,
-    borderRadius: 16,
+  filterTabTextActive: {
+    color: '#ffffff',
+  },
+  listContent: {
+    paddingHorizontal: Spacing.three,
+    paddingBottom: 40,
+    paddingTop: Spacing.two,
+  },
+  sectionHeader: {
+    marginTop: 14,
+    marginBottom: 8,
+  },
+  sectionHeaderTitle: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#64748B',
+    letterSpacing: 0.5,
+  },
+  noticeCard: {
+    borderRadius: 18,
+    padding: 14,
+    marginBottom: 10,
     borderWidth: 1,
+    borderColor: '#E2E8F0',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.04,
-    shadowRadius: 4,
+    shadowRadius: 6,
     elevation: 2,
+    gap: 8,
   },
-  itemTitleText: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: '#1E293B',
-    marginBottom: 4,
-  },
-  publishedDateText: {
-    fontSize: 13,
-    color: '#64748B',
-    fontWeight: '500',
-    marginBottom: Spacing.two,
-  },
-  readMoreBtn: {
-    alignSelf: 'flex-start',
+  cardTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderWidth: 1.5,
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-    borderRadius: 20,
+    justifyContent: 'space-between',
   },
-  readMoreText: {
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 0.5,
+  cardHeaderLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    flex: 1,
   },
-  expandedContentBox: {
-    marginTop: Spacing.three,
-    paddingTop: Spacing.three,
-    borderTopWidth: 1,
-    gap: Spacing.two,
+  iconBox: {
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
-  noticeBodyText: {
+  noticeTitle: {
     fontSize: 14,
-    lineHeight: 22,
-    color: '#334155',
+    fontWeight: '800',
   },
-  noticeMetaRow: {
+  noticeBody: {
+    fontSize: 13,
+    color: '#64748B',
+    lineHeight: 19,
+  },
+  cardFooter: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     marginTop: 4,
-    flexWrap: 'wrap',
-    gap: 8,
   },
-  authorText: {
-    fontSize: 12,
-    color: '#64748B',
-  },
-  classBadge: {
-    backgroundColor: '#DBEAFE',
+  targetBadge: {
     paddingHorizontal: 8,
     paddingVertical: 3,
-    borderRadius: 6,
+    borderRadius: 8,
   },
-  classBadgeText: {
-    color: '#1D4ED8',
+  targetBadgeText: {
     fontSize: 10,
-    fontWeight: '700',
+    fontWeight: '800',
   },
-  deleteBtn: {
-    flexDirection: 'row',
+  swipeHintText: {
+    fontSize: 10,
+    color: '#64748B',
+  },
+  swipeDeleteBtn: {
+    backgroundColor: '#FF3B30',
+    width: 80,
+    borderRadius: 18,
+    marginBottom: 10,
+    justifyContent: 'center',
     alignItems: 'center',
     gap: 4,
   },
-  deleteBtnText: {
-    color: '#EF4444',
-    fontSize: 12,
+  swipeDeleteText: {
+    color: '#ffffff',
+    fontSize: 11,
     fontWeight: '700',
   },
-  emptyContainer: {
-    padding: Spacing.six,
+  centerLoading: {
     alignItems: 'center',
     justifyContent: 'center',
+    paddingVertical: 40,
+    gap: 10,
+  },
+  loadingText: {
+    color: '#64748B',
+    fontSize: 13,
+  },
+  emptyCard: {
+    padding: 24,
+    borderRadius: 18,
+    alignItems: 'center',
+    marginTop: 20,
+    gap: 8,
+  },
+  emptyTitle: {
+    fontSize: 15,
+    fontWeight: '800',
+  },
+  emptySub: {
+    fontSize: 12,
+    color: '#64748B',
+    textAlign: 'center',
   },
 });

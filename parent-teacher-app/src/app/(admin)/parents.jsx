@@ -1,5 +1,26 @@
-import React, { useState, useEffect, useContext } from 'react';
-import { StyleSheet, FlatList, ActivityIndicator, View, Alert, TouchableOpacity, Modal, TextInput, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
+// ============================================================
+// Admin - Manage Parents Screen – Premium Design
+// Guardian accounts, child linkings, and contact management
+// Design: Avatar chips, Swipeable actions, clean rounded cards
+// ============================================================
+
+import React, { useState, useEffect, useContext, useMemo } from 'react';
+import {
+  StyleSheet,
+  FlatList,
+  ActivityIndicator,
+  View,
+  Alert,
+  TouchableOpacity,
+  Modal,
+  TextInput,
+  ScrollView,
+  KeyboardAvoidingView,
+  Platform,
+  Linking,
+} from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import Swipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 import { AuthContext } from '@/context/AuthContext';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -8,39 +29,43 @@ import { Spacing } from '@/constants/theme';
 import { API_URL } from '@/constants/api';
 import { SymbolView } from 'expo-symbols';
 import { CustomLoader } from '@/components/CustomLoader';
-import { ActionMenuModal } from '@/components/ActionMenuModal';
+
+const getInitials = (name) => {
+  if (!name) return 'PR';
+  const parts = name.trim().split(' ');
+  return parts.length >= 2
+    ? `${parts[0][0]}${parts[1][0]}`.toUpperCase()
+    : name.slice(0, 2).toUpperCase();
+};
 
 export default function ManageParentsScreen() {
   const { token } = useContext(AuthContext);
   const theme = useTheme();
 
-  const [parents, setParents]   = useState([]);
+  const [parents, setParents] = useState([]);
   const [students, setStudents] = useState([]);
-  const [loading, setLoading]   = useState(true);
+  const [loading, setLoading] = useState(true);
+  const [searchQuery, setSearchQuery] = useState('');
   const [modalVisible, setModalVisible] = useState(false);
-  const [submitting, setSubmitting]     = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [expandedParentId, setExpandedParentId] = useState(null);
 
-  const toggleExpandParent = (id) => {
-    setExpandedParentId((prev) => (prev === id ? null : id));
-  };
-
   // Register form state
-  const [fullName, setFullName]         = useState('');
-  const [email, setEmail]               = useState('');
-  const [phone, setPhone]               = useState('');
-  const [password, setPassword]         = useState('password123');
-  const [occupation, setOccupation]     = useState('Guardian / Parent');
-  const [address, setAddress]           = useState('');
+  const [fullName, setFullName] = useState('');
+  const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
+  const [password, setPassword] = useState('password123');
+  const [occupation, setOccupation] = useState('Guardian / Parent');
+  const [address, setAddress] = useState('');
   const [selectedStudentIds, setSelectedStudentIds] = useState([]);
 
   // Edit modal state
-  const [editModal, setEditModal]       = useState(false);
-  const [editParent, setEditParent]     = useState(null);
-  const [editName, setEditName]         = useState('');
-  const [editPhone, setEditPhone]       = useState('');
+  const [editModal, setEditModal] = useState(false);
+  const [editParent, setEditParent] = useState(null);
+  const [editName, setEditName] = useState('');
+  const [editPhone, setEditPhone] = useState('');
   const [editOccupation, setEditOccupation] = useState('');
-  const [editAddress, setEditAddress]   = useState('');
+  const [editAddress, setEditAddress] = useState('');
 
   const fetchParents = async () => {
     try {
@@ -49,7 +74,7 @@ export default function ManageParentsScreen() {
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`,
+          Authorization: `Bearer ${token}`,
         },
       });
 
@@ -69,7 +94,7 @@ export default function ManageParentsScreen() {
   const fetchStudents = async () => {
     try {
       const response = await fetch(`${API_URL}/admin/manage_students.php`, {
-        headers: { 'Authorization': `Bearer ${token}` }
+        headers: { Authorization: `Bearer ${token}` },
       });
       if (response.ok) {
         const data = await response.json();
@@ -89,7 +114,7 @@ export default function ManageParentsScreen() {
 
   const toggleStudentSelection = (studentId) => {
     if (selectedStudentIds.includes(studentId)) {
-      setSelectedStudentIds(selectedStudentIds.filter(id => id !== studentId));
+      setSelectedStudentIds(selectedStudentIds.filter((id) => id !== studentId));
     } else {
       setSelectedStudentIds([...selectedStudentIds, studentId]);
     }
@@ -106,7 +131,7 @@ export default function ManageParentsScreen() {
 
   const handleDeleteParent = (parent) => {
     Alert.alert(
-      'Delete Parent',
+      'Remove Parent Account',
       `Are you sure you want to delete ${parent.full_name}?`,
       [
         { text: 'Cancel', style: 'cancel' },
@@ -115,10 +140,13 @@ export default function ManageParentsScreen() {
           style: 'destructive',
           onPress: async () => {
             try {
-              const res = await fetch(`${API_URL}/admin/manage_parents.php?parent_id=${parent.parent_id}`, {
-                method: 'DELETE',
-                headers: { 'Authorization': `Bearer ${token}` },
-              });
+              const res = await fetch(
+                `${API_URL}/admin/manage_parents.php?parent_id=${parent.parent_id}`,
+                {
+                  method: 'DELETE',
+                  headers: { Authorization: `Bearer ${token}` },
+                }
+              );
               const data = await res.json();
               if (res.ok && data.success) {
                 Alert.alert('Deleted', 'Parent account removed successfully.');
@@ -136,23 +164,29 @@ export default function ManageParentsScreen() {
   };
 
   const handleSaveEdit = async () => {
-    if (!editName.trim()) { Alert.alert('Validation', 'Name cannot be empty.'); return; }
+    if (!editName.trim()) {
+      Alert.alert('Validation', 'Name cannot be empty.');
+      return;
+    }
     try {
       setSubmitting(true);
       const res = await fetch(`${API_URL}/admin/manage_parents.php`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
         body: JSON.stringify({
-          parent_id:  editParent.parent_id,
-          full_name:  editName.trim(),
-          phone:      editPhone.trim(),
+          parent_id: editParent.parent_id,
+          full_name: editName.trim(),
+          phone: editPhone.trim(),
           occupation: editOccupation.trim(),
-          address:    editAddress.trim(),
+          address: editAddress.trim(),
         }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Update failed');
-      Alert.alert('✅ Updated', 'Parent profile saved.');
+      Alert.alert('Updated', 'Parent profile saved successfully.');
       setEditModal(false);
       fetchParents();
     } catch (err) {
@@ -163,8 +197,8 @@ export default function ManageParentsScreen() {
   };
 
   const handleRegisterParent = async () => {
-    if (!fullName.trim() || !email.trim()) {
-      Alert.alert('Validation Error', 'Please fill in full name and email.');
+    if (!fullName.trim() || !email.trim() || !phone.trim()) {
+      Alert.alert('Validation Error', 'Please fill in full name, email, and phone number.');
       return;
     }
 
@@ -184,15 +218,14 @@ export default function ManageParentsScreen() {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`,
+          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify(payload),
       });
 
       const data = await response.json();
-
       if (!response.ok) {
-        throw new Error(data.error || 'Failed to register parent account');
+        throw new Error(data.error || 'Failed to register parent');
       }
 
       Alert.alert('Parent Registered', `Parent ${fullName} registered successfully!`);
@@ -201,8 +234,7 @@ export default function ManageParentsScreen() {
       setEmail('');
       setPhone('');
       setPassword('password123');
-      setOccupation('Guardian / Parent');
-      setAddress('Springfield, Main Street');
+      setAddress('');
       setSelectedStudentIds([]);
       fetchParents();
     } catch (err) {
@@ -212,370 +244,581 @@ export default function ManageParentsScreen() {
     }
   };
 
+  const filteredParents = useMemo(() => {
+    if (!searchQuery.trim()) return parents;
+    const q = searchQuery.toLowerCase();
+    return parents.filter(
+      (p) =>
+        (p.full_name && p.full_name.toLowerCase().includes(q)) ||
+        (p.email && p.email.toLowerCase().includes(q)) ||
+        (p.phone && p.phone.toLowerCase().includes(q)) ||
+        (p.children_names && p.children_names.toLowerCase().includes(q)) ||
+        (p.occupation && p.occupation.toLowerCase().includes(q))
+    );
+  }, [parents, searchQuery]);
+
+  const renderRightActions = (item) => (
+    <View style={styles.swipeActionsContainer}>
+      <TouchableOpacity
+        onPress={() => openEditModal(item)}
+        style={[styles.swipeBtn, { backgroundColor: '#14B8A6' }]}
+        activeOpacity={0.8}
+      >
+        <SymbolView tintColor="#ffffff" name="square.and.pencil" size={18} />
+        <ThemedText style={styles.swipeBtnText}>Edit</ThemedText>
+      </TouchableOpacity>
+      <TouchableOpacity
+        onPress={() => handleDeleteParent(item)}
+        style={[styles.swipeBtn, { backgroundColor: '#FF3B30' }]}
+        activeOpacity={0.8}
+      >
+        <SymbolView tintColor="#ffffff" name="trash.fill" size={18} />
+        <ThemedText style={styles.swipeBtnText}>Delete</ThemedText>
+      </TouchableOpacity>
+    </View>
+  );
+
   if (loading && parents.length === 0) {
     return <CustomLoader fullScreen message="Loading parent directory..." />;
   }
 
   return (
-    <ThemedView style={[styles.container, { backgroundColor: theme.background }]}>
-      <FlatList
-        data={parents}
-        keyExtractor={(item) => item.parent_id.toString()}
-        contentContainerStyle={styles.listContent}
-        ListHeaderComponent={
-          <View style={styles.header}>
-            <View style={styles.titleRow}>
-              <View style={{ flex: 1, paddingRight: Spacing.two }}>
-                <ThemedText type="subtitle">Parent Directory</ThemedText>
-                <ThemedText type="small" themeColor="textSecondary">
-                  Guardians & linked secondary students ({parents.length} registered).
-                </ThemedText>
-              </View>
-              <TouchableOpacity style={styles.addButton} onPress={() => setModalVisible(true)}>
-                <SymbolView tintColor="#ffffff" name="person.badge.plus" size={18} />
-              </TouchableOpacity>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <ThemedView style={[styles.container, { backgroundColor: theme.background }]}>
+        {/* Header & Search */}
+        <View style={styles.headerBlock}>
+          <View style={styles.topRow}>
+            <View style={{ flex: 1 }}>
+              <ThemedText style={styles.screenTitle}>Parent Directory</ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                Guardian accounts & student linkages ({parents.length} registered).
+              </ThemedText>
             </View>
+
+            <TouchableOpacity
+              style={styles.addBtn}
+              onPress={() => setModalVisible(true)}
+              activeOpacity={0.8}
+            >
+              <SymbolView tintColor="#ffffff" name="person.badge.plus" size={16} />
+              <ThemedText style={styles.addBtnText}>Add Parent</ThemedText>
+            </TouchableOpacity>
           </View>
-        }
-        renderItem={({ item }) => {
-          const isExpanded = expandedParentId === item.parent_id;
-          return (
-            <ThemedView type="backgroundElement" style={[styles.card, { borderColor: isExpanded ? '#14B8A6' : '#e2e8f01a' }]}>
-              <TouchableOpacity onPress={() => toggleExpandParent(item.parent_id)} activeOpacity={0.7} style={styles.cardHeader}>
-                <View style={{ flex: 1 }}>
-                  <ThemedText type="smallBold" style={{ fontSize: 15 }}>{item.full_name}</ThemedText>
-                  <ThemedText type="small" themeColor="textSecondary">{item.email}</ThemedText>
-                </View>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.two }}>
-                  <View style={styles.statusBadge}>
-                    <ThemedText style={styles.statusText}>{item.status}</ThemedText>
-                  </View>
-                  <SymbolView tintColor={isExpanded ? '#14B8A6' : theme.textSecondary} name={isExpanded ? "chevron.up.circle.fill" : "chevron.down.circle.fill"} size={22} />
-                </View>
+
+          {/* Search box */}
+          <View style={[styles.searchBox, { backgroundColor: theme.backgroundElement }]}>
+            <SymbolView tintColor="#64748B" name="magnifyingglass" size={14} />
+            <TextInput
+              style={[styles.searchInput, { color: theme.text }]}
+              placeholder="Search parent name, phone, or child..."
+              placeholderTextColor="#64748B"
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+            />
+            {searchQuery.length > 0 && (
+              <TouchableOpacity onPress={() => setSearchQuery('')}>
+                <SymbolView tintColor="#64748B" name="xmark.circle.fill" size={14} />
               </TouchableOpacity>
-              <View style={styles.divider} />
-              <View style={styles.details}>
-                <ThemedText type="small">Phone: {item.phone || 'Not provided'}</ThemedText>
-                <ThemedText type="small">Occupation: {item.occupation || 'N/A'}</ThemedText>
-                <ThemedText type="small" themeColor="textSecondary">
-                  Children Enrolled: {item.children_names || 'No children linked yet'}
-                </ThemedText>
-              </View>
+            )}
+          </View>
+        </View>
 
-              {/* Inline Expandable Action Controls */}
-              {isExpanded && (
-                <View style={styles.expandedDrawer}>
-                  <View style={styles.expandedActionRow}>
-                    <TouchableOpacity
-                      onPress={() => openEditModal(item)}
-                      style={[styles.expandedBtn, { backgroundColor: '#14B8A622', borderColor: '#14B8A655' }]}
-                      activeOpacity={0.75}
-                    >
-                      <SymbolView tintColor="#14B8A6" name="square.and.pencil" size={16} />
-                      <ThemedText style={[styles.expandedBtnText, { color: '#14B8A6' }]}>Edit Parent</ThemedText>
-                    </TouchableOpacity>
+        {/* Parents List */}
+        <FlatList
+          data={filteredParents}
+          keyExtractor={(item) => item.parent_id.toString()}
+          contentContainerStyle={styles.listContent}
+          renderItem={({ item }) => {
+            const isExpanded = expandedParentId === item.parent_id;
+            return (
+              <Swipeable
+                renderRightActions={() => renderRightActions(item)}
+                friction={2}
+              >
+                <ThemedView type="backgroundElement" style={styles.card}>
+                  <TouchableOpacity
+                    onPress={() =>
+                      setExpandedParentId((prev) =>
+                        prev === item.parent_id ? null : item.parent_id
+                      )
+                    }
+                    activeOpacity={0.7}
+                    style={styles.cardHeader}
+                  >
+                    <View style={styles.avatarCircle}>
+                      <ThemedText style={styles.avatarText}>
+                        {getInitials(item.full_name)}
+                      </ThemedText>
+                    </View>
 
-                    <TouchableOpacity
-                      onPress={() => handleDeleteParent(item)}
-                      style={[styles.expandedBtn, { backgroundColor: '#FF3B3022', borderColor: '#FF3B3055' }]}
-                      activeOpacity={0.75}
-                    >
-                      <SymbolView tintColor="#FF3B30" name="trash.fill" size={16} />
-                      <ThemedText style={[styles.expandedBtnText, { color: '#FF3B30' }]}>Delete Account</ThemedText>
-                    </TouchableOpacity>
-                  </View>
-                </View>
-              )}
-            </ThemedView>
-          );
-        }}
-        ListEmptyComponent={
-          <ThemedView type="backgroundElement" style={styles.emptyCard}>
-            <SymbolView tintColor={theme.textSecondary} name="person.slash" size={32} />
-            <ThemedText type="smallBold">No Parents Registered</ThemedText>
-            <ThemedText type="small" themeColor="textSecondary">Tap the + button to add parent accounts.</ThemedText>
-          </ThemedView>
-        }
-      />
+                    <View style={{ flex: 1 }}>
+                      <ThemedText style={styles.parentName}>{item.full_name}</ThemedText>
+                      <ThemedText type="small" themeColor="textSecondary">
+                        {item.phone || 'No phone'} · {item.occupation || 'Guardian'}
+                      </ThemedText>
+                    </View>
 
-      {/* Parent Registration Modal */}
-      <Modal visible={modalVisible} animationType="slide" transparent>
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
-          <View style={styles.modalOverlay}>
-            <ThemedView type="backgroundElement" style={styles.modalContainer}>
-              <View style={styles.modalHeader}>
-                <ThemedText type="subtitle">Register New Parent</ThemedText>
-                <TouchableOpacity onPress={() => setModalVisible(false)}>
-                  <SymbolView tintColor="#FF3B30" name="xmark.circle.fill" size={24} />
-                </TouchableOpacity>
-              </View>
+                    <View style={styles.childCountBadge}>
+                      <SymbolView name="person.2.fill" size={12} tintColor="#14B8A6" />
+                      <ThemedText style={styles.childCountText}>
+                        {item.child_count || (item.children_names ? item.children_names.split(',').length : 0)}
+                      </ThemedText>
+                    </View>
+                  </TouchableOpacity>
 
-              <ScrollView contentContainerStyle={styles.modalForm} keyboardShouldPersistTaps="handled">
-                <ThemedText style={styles.label}>Parent Full Name</ThemedText>
-                <TextInput
-                  style={[styles.input, { color: theme.text, borderColor: theme.backgroundSelected }]}
-                  placeholder="e.g. John Doe Sr., Martha Stewart"
-                  placeholderTextColor={theme.textSecondary}
-                  value={fullName}
-                  onChangeText={setFullName}
-                />
+                  {/* Linked children row */}
+                  <View style={styles.cardSummaryRow}>
+                    <View style={styles.childrenRow}>
+                      <SymbolView name="graduationcap.fill" size={13} tintColor="#F59E0B" />
+                      <ThemedText type="small" style={{ color: '#F59E0B', fontWeight: '700' }} numberOfLines={1}>
+                        Children: {item.children_names || 'No student linked'}
+                      </ThemedText>
+                    </View>
 
-                <ThemedText style={styles.label}>Email Address</ThemedText>
-                <TextInput
-                  style={[styles.input, { color: theme.text, borderColor: theme.backgroundSelected }]}
-                  placeholder="e.g. parent@example.com"
-                  placeholderTextColor={theme.textSecondary}
-                  keyboardType="email-address"
-                  autoCapitalize="none"
-                  value={email}
-                  onChangeText={setEmail}
-                />
-
-                <ThemedText style={styles.label}>Telephone Number</ThemedText>
-                <TextInput
-                  style={[styles.input, { color: theme.text, borderColor: theme.backgroundSelected }]}
-                  placeholder="e.g. +256 700 000000"
-                  placeholderTextColor={theme.textSecondary}
-                  keyboardType="phone-pad"
-                  value={phone}
-                  onChangeText={setPhone}
-                />
-
-                <ThemedText style={styles.label}>Initial Password</ThemedText>
-                <TextInput
-                  style={[styles.input, { color: theme.text, borderColor: theme.backgroundSelected }]}
-                  placeholder="Password"
-                  placeholderTextColor={theme.textSecondary}
-                  secureTextEntry
-                  value={password}
-                  onChangeText={setPassword}
-                />
-
-                <ThemedText style={styles.label}>Occupation</ThemedText>
-                <TextInput
-                  style={[styles.input, { color: theme.text, borderColor: theme.backgroundSelected }]}
-                  placeholder="e.g. Engineer, Business Owner, Medical Doctor"
-                  placeholderTextColor={theme.textSecondary}
-                  value={occupation}
-                  onChangeText={setOccupation}
-                />
-
-                <ThemedText style={styles.label}>Home Address</ThemedText>
-                <TextInput
-                  style={[styles.input, { color: theme.text, borderColor: theme.backgroundSelected }]}
-                  placeholder="e.g. 123 Elm Street, Springfield"
-                  placeholderTextColor={theme.textSecondary}
-                  value={address}
-                  onChangeText={setAddress}
-                />
-
-                <ThemedText style={styles.label}>Link Enrolled Students (Multi-Select)</ThemedText>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsRow}>
-                  {students.map((s) => {
-                    const isSelected = selectedStudentIds.includes(s.id);
-                    return (
+                    {item.phone && (
                       <TouchableOpacity
-                        key={s.id}
-                        onPress={() => toggleStudentSelection(s.id)}
-                        style={[
-                          styles.chip,
-                          { backgroundColor: isSelected ? '#FF9500' : theme.backgroundSelected }
-                        ]}
+                        onPress={() => Linking.openURL(`tel:${item.phone}`)}
+                        style={styles.callIconBtn}
                       >
-                        <ThemedText type="smallBold" style={{ color: isSelected ? '#ffffff' : theme.text }}>
-                          {s.full_name} ({s.class_name || 'N/A'}) {isSelected ? '✓' : ''}
-                        </ThemedText>
+                        <SymbolView name="phone.fill" size={12} tintColor="#34C759" />
                       </TouchableOpacity>
-                    );
-                  })}
+                    )}
+                  </View>
+
+                  {/* Expanded Accordion */}
+                  {isExpanded && (
+                    <View style={styles.expandedDrawer}>
+                      <ThemedText type="small">📧 Email: {item.email || 'Not provided'}</ThemedText>
+                      <ThemedText type="small">📍 Address: {item.address || 'Not specified'}</ThemedText>
+
+                      <View style={styles.actionBtnRow}>
+                        <TouchableOpacity
+                          onPress={() => openEditModal(item)}
+                          style={[styles.actionBtn, { backgroundColor: '#14B8A618' }]}
+                          activeOpacity={0.75}
+                        >
+                          <SymbolView tintColor="#14B8A6" name="square.and.pencil" size={14} />
+                          <ThemedText style={[styles.actionBtnText, { color: '#14B8A6' }]}>
+                            Edit Profile
+                          </ThemedText>
+                        </TouchableOpacity>
+
+                        <TouchableOpacity
+                          onPress={() => handleDeleteParent(item)}
+                          style={[styles.actionBtn, { backgroundColor: '#FF3B3018' }]}
+                          activeOpacity={0.75}
+                        >
+                          <SymbolView tintColor="#FF3B30" name="trash.fill" size={14} />
+                          <ThemedText style={[styles.actionBtnText, { color: '#FF3B30' }]}>
+                            Remove
+                          </ThemedText>
+                        </TouchableOpacity>
+                      </View>
+                    </View>
+                  )}
+                </ThemedView>
+              </Swipeable>
+            );
+          }}
+          ListEmptyComponent={
+            <ThemedView type="backgroundElement" style={styles.emptyCard}>
+              <SymbolView tintColor="#64748B" name="person.2.slash" size={36} />
+              <ThemedText style={styles.emptyTitle}>No Parents Registered</ThemedText>
+              <ThemedText style={styles.emptySub}>
+                Tap "+ Add Parent" to create a guardian portal account.
+              </ThemedText>
+            </ThemedView>
+          }
+        />
+
+        {/* Parent Registration Modal */}
+        <Modal visible={modalVisible} animationType="slide" transparent>
+          <KeyboardAvoidingView
+            style={{ flex: 1 }}
+            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          >
+            <View style={styles.modalOverlay}>
+              <ThemedView type="backgroundElement" style={styles.modalContainer}>
+                <View style={styles.modalHeader}>
+                  <ThemedText type="subtitle">Register Parent Account</ThemedText>
+                  <TouchableOpacity onPress={() => setModalVisible(false)}>
+                    <SymbolView tintColor="#FF3B30" name="xmark.circle.fill" size={24} />
+                  </TouchableOpacity>
+                </View>
+
+                <ScrollView
+                  contentContainerStyle={styles.modalForm}
+                  keyboardShouldPersistTaps="handled"
+                >
+                  <ThemedText style={styles.label}>Full Name</ThemedText>
+                  <TextInput
+                    style={[
+                      styles.input,
+                      { color: theme.text, backgroundColor: theme.backgroundSelected },
+                    ]}
+                    placeholder="e.g. John Doe, Mary Namubiru"
+                    placeholderTextColor="#64748B"
+                    value={fullName}
+                    onChangeText={setFullName}
+                  />
+
+                  <ThemedText style={styles.label}>Email Address</ThemedText>
+                  <TextInput
+                    style={[
+                      styles.input,
+                      { color: theme.text, backgroundColor: theme.backgroundSelected },
+                    ]}
+                    placeholder="parent@gmail.com"
+                    placeholderTextColor="#64748B"
+                    value={email}
+                    onChangeText={setEmail}
+                    keyboardType="email-address"
+                    autoCapitalize="none"
+                  />
+
+                  <ThemedText style={styles.label}>Phone Number</ThemedText>
+                  <TextInput
+                    style={[
+                      styles.input,
+                      { color: theme.text, backgroundColor: theme.backgroundSelected },
+                    ]}
+                    placeholder="+256 772 000000"
+                    placeholderTextColor="#64748B"
+                    value={phone}
+                    onChangeText={setPhone}
+                    keyboardType="phone-pad"
+                  />
+
+                  <ThemedText style={styles.label}>Residential Address</ThemedText>
+                  <TextInput
+                    style={[
+                      styles.input,
+                      { color: theme.text, backgroundColor: theme.backgroundSelected },
+                    ]}
+                    placeholder="e.g. Kampala, Ntinda"
+                    placeholderTextColor="#64748B"
+                    value={address}
+                    onChangeText={setAddress}
+                  />
+
+                  <ThemedText style={styles.label}>Link Students (Children)</ThemedText>
+                  <View style={styles.studentsWrap}>
+                    {students.map((stu) => {
+                      const sel = selectedStudentIds.includes(stu.id);
+                      return (
+                        <TouchableOpacity
+                          key={stu.id}
+                          onPress={() => toggleStudentSelection(stu.id)}
+                          style={[
+                            styles.studentChip,
+                            sel ? styles.studentChipActive : styles.studentChipInactive,
+                          ]}
+                        >
+                          <ThemedText
+                            style={[
+                              styles.studentChipText,
+                              sel && { color: '#ffffff', fontWeight: '700' },
+                            ]}
+                          >
+                            {stu.full_name} ({stu.class_name})
+                          </ThemedText>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+
+                  <TouchableOpacity
+                    style={styles.modalSubmitBtn}
+                    onPress={handleRegisterParent}
+                    disabled={submitting}
+                  >
+                    {submitting ? (
+                      <ActivityIndicator color="#ffffff" size="small" />
+                    ) : (
+                      <ThemedText style={styles.modalSubmitBtnText}>Create Parent Account</ThemedText>
+                    )}
+                  </TouchableOpacity>
                 </ScrollView>
+              </ThemedView>
+            </View>
+          </KeyboardAvoidingView>
+        </Modal>
 
-                <TouchableOpacity style={styles.submitBtn} onPress={handleRegisterParent} disabled={submitting}>
-                  {submitting ? (
-                    <ActivityIndicator color="#ffffff" />
-                  ) : (
-                    <>
-                      <SymbolView tintColor="#ffffff" name="checkmark.circle.fill" size={16} />
-                      <ThemedText style={styles.submitBtnText}>Register Parent</ThemedText>
-                    </>
-                  )}
-                </TouchableOpacity>
-              </ScrollView>
-            </ThemedView>
-          </View>
-        </KeyboardAvoidingView>
-      </Modal>
+        {/* Edit Modal */}
+        <Modal visible={editModal} animationType="slide" transparent>
+          <KeyboardAvoidingView
+            style={{ flex: 1 }}
+            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          >
+            <View style={styles.modalOverlay}>
+              <ThemedView type="backgroundElement" style={styles.modalContainer}>
+                <View style={styles.modalHeader}>
+                  <ThemedText type="subtitle">Edit Parent Profile</ThemedText>
+                  <TouchableOpacity onPress={() => setEditModal(false)}>
+                    <SymbolView tintColor="#FF3B30" name="xmark.circle.fill" size={24} />
+                  </TouchableOpacity>
+                </View>
 
-      {/* ── Edit Parent Modal ── */}
-      <Modal visible={editModal} animationType="slide" transparent>
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
-          <View style={styles.modalOverlay}>
-            <ThemedView type="backgroundElement" style={styles.modalContainer}>
-              <View style={styles.modalHeader}>
-                <ThemedText type="subtitle">Edit Parent</ThemedText>
-                <TouchableOpacity onPress={() => setEditModal(false)}>
-                  <SymbolView tintColor="#FF3B30" name="xmark.circle.fill" size={24} />
-                </TouchableOpacity>
-              </View>
-              <ScrollView contentContainerStyle={styles.modalForm} keyboardShouldPersistTaps="handled">
-                <ThemedText style={styles.label}>FULL NAME</ThemedText>
-                <TextInput style={[styles.input, { color: theme.text, borderColor: theme.backgroundSelected }]}
-                  value={editName} onChangeText={setEditName} />
+                <ScrollView
+                  contentContainerStyle={styles.modalForm}
+                  keyboardShouldPersistTaps="handled"
+                >
+                  <ThemedText style={styles.label}>Full Name</ThemedText>
+                  <TextInput
+                    style={[
+                      styles.input,
+                      { color: theme.text, backgroundColor: theme.backgroundSelected },
+                    ]}
+                    value={editName}
+                    onChangeText={setEditName}
+                  />
 
-                <ThemedText style={styles.label}>TELEPHONE NUMBER</ThemedText>
-                <TextInput style={[styles.input, { color: theme.text, borderColor: theme.backgroundSelected }]}
-                  value={editPhone} onChangeText={setEditPhone}
-                  placeholder="e.g. +256 700 000000" placeholderTextColor={theme.textSecondary}
-                  keyboardType="phone-pad" />
+                  <ThemedText style={styles.label}>Phone Number</ThemedText>
+                  <TextInput
+                    style={[
+                      styles.input,
+                      { color: theme.text, backgroundColor: theme.backgroundSelected },
+                    ]}
+                    value={editPhone}
+                    onChangeText={setEditPhone}
+                    keyboardType="phone-pad"
+                  />
 
-                <ThemedText style={styles.label}>OCCUPATION</ThemedText>
-                <TextInput style={[styles.input, { color: theme.text, borderColor: theme.backgroundSelected }]}
-                  value={editOccupation} onChangeText={setEditOccupation}
-                  placeholder="e.g. Engineer, Teacher" placeholderTextColor={theme.textSecondary} />
+                  <ThemedText style={styles.label}>Occupation</ThemedText>
+                  <TextInput
+                    style={[
+                      styles.input,
+                      { color: theme.text, backgroundColor: theme.backgroundSelected },
+                    ]}
+                    value={editOccupation}
+                    onChangeText={setEditOccupation}
+                  />
 
-                <ThemedText style={styles.label}>HOME ADDRESS</ThemedText>
-                <TextInput style={[styles.input, { color: theme.text, borderColor: theme.backgroundSelected }]}
-                  value={editAddress} onChangeText={setEditAddress}
-                  placeholder="e.g. 123 Main St, Kampala" placeholderTextColor={theme.textSecondary} />
+                  <ThemedText style={styles.label}>Address</ThemedText>
+                  <TextInput
+                    style={[
+                      styles.input,
+                      { color: theme.text, backgroundColor: theme.backgroundSelected },
+                    ]}
+                    value={editAddress}
+                    onChangeText={setEditAddress}
+                  />
 
-                <TouchableOpacity style={styles.submitBtn} onPress={handleSaveEdit} disabled={submitting}>
-                  {submitting ? <ActivityIndicator color="#fff" /> : (
-                    <><SymbolView tintColor="#fff" name="checkmark.circle.fill" size={16} />
-                    <ThemedText style={styles.submitBtnText}>Save Changes</ThemedText></>
-                  )}
-                </TouchableOpacity>
-              </ScrollView>
-            </ThemedView>
-          </View>
-        </KeyboardAvoidingView>
-      </Modal>
-    </ThemedView>
+                  <TouchableOpacity
+                    style={styles.modalSubmitBtn}
+                    onPress={handleSaveEdit}
+                    disabled={submitting}
+                  >
+                    {submitting ? (
+                      <ActivityIndicator color="#ffffff" size="small" />
+                    ) : (
+                      <ThemedText style={styles.modalSubmitBtnText}>Save Profile Changes</ThemedText>
+                    )}
+                  </TouchableOpacity>
+                </ScrollView>
+              </ThemedView>
+            </View>
+          </KeyboardAvoidingView>
+        </Modal>
+      </ThemedView>
+    </GestureHandlerRootView>
   );
 }
 
 const styles = StyleSheet.create({
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
+  container: { flex: 1 },
+  headerBlock: {
+    paddingHorizontal: Spacing.three,
+    paddingTop: Spacing.two,
+    gap: 10,
   },
-  container: {
+  topRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  screenTitle: {
+    fontSize: 18,
+    fontWeight: '800',
+  },
+  addBtn: {
+    backgroundColor: '#14B8A6',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 14,
+    shadowColor: '#14B8A6',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  addBtnText: {
+    color: '#ffffff',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  searchBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    height: 38,
+    gap: 8,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  searchInput: {
     flex: 1,
+    fontSize: 13,
+    padding: 0,
   },
   listContent: {
-    padding: Spacing.three,
-    gap: Spacing.two,
-  },
-  header: {
-    marginBottom: Spacing.two,
-  },
-  titleRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    width: '100%',
-  },
-  addButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: '#FF3B30',
-    justifyContent: 'center',
-    alignItems: 'center',
-    flexShrink: 0,
+    paddingHorizontal: Spacing.three,
+    paddingBottom: 40,
+    paddingTop: Spacing.two,
   },
   card: {
-    padding: Spacing.three,
-    borderRadius: 16,
+    borderRadius: 18,
+    padding: 14,
+    marginBottom: 10,
     borderWidth: 1,
-    borderColor: '#e2e8f01a',
+    borderColor: '#E2E8F0',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
+    shadowRadius: 6,
+    elevation: 2,
+    gap: 10,
   },
   cardHeader: {
     flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  avatarCircle: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#F59E0B18',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  avatarText: {
+    color: '#F59E0B',
+    fontWeight: '800',
+    fontSize: 14,
+  },
+  parentName: {
+    fontSize: 15,
+    fontWeight: '800',
+  },
+  childCountBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#14B8A618',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8,
+  },
+  childCountText: {
+    color: '#14B8A6',
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  cardSummaryRow: {
+    flexDirection: 'row',
     justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingTop: 6,
+    borderTopWidth: 1,
+    borderTopColor: '#E2E8F0',
+  },
+  childrenRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flex: 1,
+  },
+  callIconBtn: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: '#34C75915',
+    justifyContent: 'center',
     alignItems: 'center',
   },
   expandedDrawer: {
-    marginTop: Spacing.two,
-    paddingTop: Spacing.two,
+    paddingTop: 10,
     borderTopWidth: 1,
-    borderTopColor: '#e2e8f01a',
+    borderTopColor: '#E2E8F0',
+    gap: 6,
   },
-  expandedActionRow: {
+  actionBtnRow: {
     flexDirection: 'row',
-    gap: Spacing.two,
-  },
-  expandedBtn: {
-    flex: 1,
-    height: 44,
-    borderRadius: 12,
-    borderWidth: 1,
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
     gap: 8,
+    marginTop: 6,
   },
-  expandedBtnText: {
-    fontSize: 13,
-    fontWeight: 'bold',
+  actionBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 8,
+    borderRadius: 12,
   },
-  addButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: '#FF3B30',
+  actionBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  swipeActionsContainer: {
+    flexDirection: 'row',
+    width: 140,
+    marginBottom: 10,
+    gap: 4,
+  },
+  swipeBtn: {
+    flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    flexShrink: 0,
-  },
-  card: {
-    padding: Spacing.three,
     borderRadius: 16,
-    borderWidth: 1,
-    borderColor: '#e2e8f01a',
-    gap: Spacing.one,
+    gap: 4,
   },
-  cardHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  statusBadge: {
-    backgroundColor: '#34C75922',
-    paddingHorizontal: Spacing.two,
-    paddingVertical: 2,
-    borderRadius: 6,
-  },
-  statusText: {
-    color: '#34C759',
-    fontSize: 9,
-    fontWeight: 'bold',
-    textTransform: 'uppercase',
-  },
-  divider: {
-    height: 1,
-    backgroundColor: '#e2e8f010',
-    marginVertical: Spacing.half,
-  },
-  details: {
-    gap: Spacing.half,
+  swipeBtnText: {
+    color: '#ffffff',
+    fontSize: 11,
+    fontWeight: '700',
   },
   emptyCard: {
-    padding: Spacing.six,
-    borderRadius: 16,
+    padding: 24,
+    borderRadius: 18,
     alignItems: 'center',
-    gap: Spacing.one,
+    marginTop: 20,
+    gap: 8,
+  },
+  emptyTitle: {
+    fontSize: 15,
+    fontWeight: '800',
+  },
+  emptySub: {
+    fontSize: 12,
+    color: '#64748B',
+    textAlign: 'center',
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: '#00000088',
-    justifyContent: 'flex-end',
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'center',
+    padding: Spacing.four,
   },
   modalContainer: {
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    padding: Spacing.four,
+    borderRadius: 20,
     maxHeight: '85%',
+    padding: Spacing.three,
   },
   modalHeader: {
     flexDirection: 'row',
@@ -583,46 +826,52 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: Spacing.two,
   },
-  modalForm: {
-    gap: Spacing.two,
-  },
+  modalForm: { gap: 10 },
   label: {
     fontSize: 11,
-    fontWeight: 'bold',
-    letterSpacing: 1,
-    marginTop: Spacing.one,
+    fontWeight: '800',
+    color: '#64748B',
+    letterSpacing: 0.5,
   },
   input: {
-    height: 48,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 13,
+  },
+  studentsWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  studentChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 10,
     borderWidth: 1,
-    borderRadius: 8,
-    paddingHorizontal: Spacing.three,
+  },
+  studentChipActive: {
+    backgroundColor: '#14B8A6',
+    borderColor: '#14B8A6',
+  },
+  studentChipInactive: {
+    backgroundColor: '#F1F5F9',
+    borderColor: '#E2E8F0',
+  },
+  studentChipText: {
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  modalSubmitBtn: {
+    backgroundColor: '#14B8A6',
+    borderRadius: 14,
+    paddingVertical: 12,
+    alignItems: 'center',
+    marginTop: 8,
+  },
+  modalSubmitBtnText: {
+    color: '#ffffff',
+    fontWeight: '800',
     fontSize: 14,
   },
-  chipsRow: {
-    flexDirection: 'row',
-    gap: Spacing.two,
-    paddingVertical: Spacing.half,
-  },
-  chip: {
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two,
-    borderRadius: 20,
-  },
-  submitBtn: {
-    backgroundColor: '#FF9500',
-    height: 50,
-    borderRadius: 12,
-    justifyContent: 'center',
-    alignItems: 'center',
-    flexDirection: 'row',
-    gap: Spacing.two,
-    marginTop: Spacing.three,
-  },
-  submitBtnText: {
-    color: '#ffffff',
-    fontWeight: 'bold',
-    fontSize: 15,
-  },
 });
-

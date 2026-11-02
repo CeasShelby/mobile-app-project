@@ -317,7 +317,7 @@ const styles = StyleSheet.create({
   },
   subtitleText: {
     fontSize: 13,
-    color: '#94A3B8',
+    color: '#64748B',
     textAlign: 'center',
     marginTop: 6,
     marginBottom: Spacing.three,
@@ -325,7 +325,7 @@ const styles = StyleSheet.create({
   },
   subtitleVerified: {
     fontSize: 13,
-    color: '#94A3B8',
+    color: '#64748B',
     textAlign: 'center',
     marginTop: 6,
     marginBottom: Spacing.three,
@@ -372,7 +372,7 @@ const styles = StyleSheet.create({
   },
   resendText: {
     fontSize: 13,
-    color: '#94A3B8',
+    color: '#64748B',
   },
   resendHighlight: {
     color: '#F59E0B',

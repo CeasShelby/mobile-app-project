@@ -1,0 +1,860 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Use Case Document - Parent-Teacher App</title>
+  <style>
+    :root {
+      --primary-blue: #2563eb;
+      --primary-green: #059669;
+      --primary-purple: #7c3aed;
+      --dark-bg: #0f172a;
+      --card-bg: #1e293b;
+      --text-main: #f8fafc;
+      --text-sub: #94a3b8;
+      --border-color: #334155;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
+    }
+
+    body {
+      background-color: var(--dark-bg);
+      color: var(--text-main);
+      padding: 2rem;
+      line-height: 1.6;
+    }
+
+    .container {
+      max-width: 1100px;
+      margin: 0 auto;
+    }
+
+    /* Action Bar for Download */
+    .download-bar {
+      background: linear-gradient(135deg, #1e3a8a, #0284c7);
+      border-radius: 12px;
+      padding: 1.25rem 2rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 2rem;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.4);
+    }
+
+    .download-text h2 {
+      font-size: 1.25rem;
+      color: white;
+    }
+
+    .download-text p {
+      font-size: 0.88rem;
+      color: #bae6fd;
+    }
+
+    .download-btn {
+      background: white;
+      color: #0369a1;
+      border: none;
+      padding: 12px 24px;
+      border-radius: 8px;
+      font-weight: 800;
+      font-size: 1rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+      transition: transform 0.2s, background-color 0.2s;
+    }
+
+    .download-btn:hover {
+      background: #f0f9ff;
+      transform: translateY(-2px);
+    }
+
+    /* Document Header */
+    header {
+      background: var(--card-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 16px;
+      padding: 2.5rem;
+      margin-bottom: 2rem;
+    }
+
+    .doc-badge {
+      display: inline-block;
+      background: rgba(37, 99, 235, 0.2);
+      color: #60a5fa;
+      border: 1px solid #3b82f6;
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      margin-bottom: 1rem;
+    }
+
+    h1 {
+      font-size: 2.3rem;
+      margin-bottom: 0.5rem;
+      color: #ffffff;
+    }
+
+    .subtitle {
+      color: var(--text-sub);
+      font-size: 1.05rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .meta-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 1rem;
+      font-size: 0.9rem;
+    }
+
+    .meta-table td {
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    .meta-table td strong {
+      color: var(--text-sub);
+    }
+
+    /* System Actors Cards */
+    .actors-section {
+      margin-bottom: 2.5rem;
+    }
+
+    .section-title {
+      font-size: 1.5rem;
+      font-weight: 700;
+      margin-bottom: 1.25rem;
+      color: #f1f5f9;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .actors-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 1.25rem;
+    }
+
+    .actor-box {
+      background: var(--card-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 1.5rem;
+      border-top: 4px solid var(--border-color);
+    }
+
+    .actor-box.admin { border-top-color: var(--primary-blue); }
+    .actor-box.teacher { border-top-color: var(--primary-green); }
+    .actor-box.parent { border-top-color: var(--primary-purple); }
+
+    .actor-box h3 {
+      font-size: 1.2rem;
+      margin-bottom: 0.5rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .actor-box p {
+      font-size: 0.9rem;
+      color: var(--text-sub);
+    }
+
+    /* Diagram Section */
+    .diagram-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 16px;
+      padding: 1.75rem;
+      margin-bottom: 2.5rem;
+      text-align: center;
+    }
+
+    .svg-wrapper {
+      background: #090d16;
+      border-radius: 12px;
+      padding: 1.5rem;
+      overflow-x: auto;
+      margin-top: 1rem;
+    }
+
+    /* Use Case Tables */
+    .uc-group {
+      margin-bottom: 2.5rem;
+    }
+
+    .group-header {
+      padding: 10px 16px;
+      border-radius: 8px;
+      font-size: 1.15rem;
+      font-weight: 700;
+      margin-bottom: 1rem;
+      color: white;
+    }
+
+    .bg-admin { background: var(--primary-blue); }
+    .bg-teacher { background: var(--primary-green); }
+    .bg-parent { background: var(--primary-purple); }
+
+    .uc-table {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--card-bg);
+      border-radius: 12px;
+      overflow: hidden;
+      margin-bottom: 1.5rem;
+      border: 1px solid var(--border-color);
+    }
+
+    .uc-table th, .uc-table td {
+      padding: 12px 16px;
+      text-align: left;
+      font-size: 0.9rem;
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    .uc-table th {
+      background: #0f172a;
+      color: var(--text-sub);
+      width: 25%;
+      font-weight: 600;
+    }
+
+    .uc-table td {
+      color: #e2e8f0;
+    }
+
+    .uc-table tr:last-child td, .uc-table tr:last-child th {
+      border-bottom: none;
+    }
+
+    .uc-title-cell {
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: #ffffff;
+    }
+
+    .flow-list {
+      padding-left: 1.2rem;
+    }
+
+    .flow-list li {
+      margin-bottom: 4px;
+    }
+
+    /* Print Styles for PDF Export */
+    @media print {
+      body {
+        background: white !important;
+        color: black !important;
+        padding: 0 !important;
+      }
+      .download-bar {
+        display: none !important;
+      }
+      header, .actor-box, .diagram-card, .uc-table {
+        background: white !important;
+        color: black !important;
+        border: 1px solid #999 !important;
+        box-shadow: none !important;
+        page-break-inside: avoid;
+      }
+      h1, .section-title, .actor-box h3, .uc-title-cell {
+        color: black !important;
+      }
+      .subtitle, .actor-box p, .uc-table th, .uc-table td {
+        color: #222 !important;
+      }
+      .uc-table th {
+        background: #f1f5f9 !important;
+      }
+      .group-header {
+        color: black !important;
+        border: 2px solid black;
+        background: #e2e8f0 !important;
+      }
+      .svg-wrapper {
+        background: white !important;
+        border: 1px solid #ccc;
+      }
+      text {
+        fill: black !important;
+      }
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+
+  <!-- Download Bar -->
+  <div class="download-bar">
+    <div class="download-text">
+      <h2>📄 Parent–Teacher App Use Case Specification</h2>
+      <p>Click below to download or print this document as a PDF file for your project defense.</p>
+    </div>
+    <button class="download-btn" onclick="window.print()">
+      <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+      Save as PDF / Download
+    </button>
+  </div>
+
+  <!-- Document Header -->
+  <header>
+    <span class="doc-badge">Academic Project Defense Specification</span>
+    <h1>Parent–Teacher Communication Mobile App</h1>
+    <div class="subtitle">Use Case Document & Architecture Specification (User Actors: Admin, Teacher, Parent)</div>
+
+    <table class="meta-table">
+      <tr>
+        <td><strong>Project Name:</strong> Parent–Teacher Communication App</td>
+        <td><strong>Target Platform:</strong> iOS & Android Mobile App (React Native Expo)</td>
+      </tr>
+      <tr>
+        <td><strong>Backend Infrastructure:</strong> Local XAMPP (PHP PDO + MariaDB/MySQL)</td>
+        <td><strong>Security Protocol:</strong> JWT Bearer Authentication + Bcrypt Encryption</td>
+      </tr>
+      <tr>
+        <td><strong>User Roles:</strong> School Admin, Class Teacher, Parent / Guardian</td>
+        <td><strong>Document Version:</strong> 1.0 (Final Defense Edition)</td>
+      </tr>
+    </table>
+  </header>
+
+  <!-- Actors Section -->
+  <section class="actors-section">
+    <h2 class="section-title">👥 Primary User Actors</h2>
+    <div class="actors-grid">
+      <div class="actor-box admin">
+        <h3>👨‍💼 1. School Admin</h3>
+        <p>School administrator responsible for registering teachers and parents, assigning class streams, posting school-wide announcements, and monitoring real-time system metrics.</p>
+      </div>
+      <div class="actor-box teacher">
+        <h3>👨‍🏫 2. Class Teacher</h3>
+        <p>Registered teaching staff member who records daily roll call attendance, enters student grades/academic marks, and communicates directly with parents.</p>
+      </div>
+      <div class="actor-box parent">
+        <h3>👪 3. Parent / Guardian</h3>
+        <p>Parent or guardian linked to students who monitors daily attendance, tracks academic report cards, reads announcements, and messages teachers.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Visual Diagram Section -->
+  <section class="diagram-card">
+    <h2 class="section-title" style="justify-content: center;">📐 Use Case Diagram (3 User Roles)</h2>
+    <div class="svg-wrapper">
+      <svg width="850" height="380" viewBox="0 0 850 380" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="g-admin" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#1d4ed8"/>
+            <stop offset="100%" stop-color="#3b82f6"/>
+          </linearGradient>
+          <linearGradient id="g-teacher" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#047857"/>
+            <stop offset="100%" stop-color="#10b981"/>
+          </linearGradient>
+          <linearGradient id="g-parent" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#6d28d9"/>
+            <stop offset="100%" stop-color="#a855f7"/>
+          </linearGradient>
+        </defs>
+
+        <!-- System Boundary Box -->
+        <rect x="200" y="20" width="450" height="340" rx="14" fill="#0f172a" stroke="#334155" stroke-width="2" stroke-dasharray="6,6"/>
+        <text x="425" y="45" fill="#94a3b8" font-size="13" font-weight="700" text-anchor="middle">PARENT-TEACHER MOBILE APP</text>
+
+        <!-- Actor Boxes Left -->
+        <g transform="translate(20, 50)">
+          <rect width="140" height="60" rx="10" fill="url(#g-admin)"/>
+          <text x="70" y="35" fill="white" font-size="14" font-weight="700" text-anchor="middle">👨‍💼 Admin</text>
+        </g>
+        <g transform="translate(20, 160)">
+          <rect width="140" height="60" rx="10" fill="url(#g-teacher)"/>
+          <text x="70" y="35" fill="white" font-size="14" font-weight="700" text-anchor="middle">👨‍🏫 Teacher</text>
+        </g>
+        <g transform="translate(20, 270)">
+          <rect width="140" height="60" rx="10" fill="url(#g-parent)"/>
+          <text x="70" y="35" fill="white" font-size="14" font-weight="700" text-anchor="middle">👪 Parent</text>
+        </g>
+
+        <!-- Use Cases Column 1 -->
+        <g transform="translate(230, 70)">
+          <ellipse cx="90" cy="20" rx="80" ry="20" fill="#1e293b" stroke="#3b82f6" stroke-width="2"/>
+          <text x="90" y="24" fill="#e2e8f0" font-size="11" font-weight="600" text-anchor="middle">Register Users</text>
+        </g>
+        <g transform="translate(230, 125)">
+          <ellipse cx="90" cy="20" rx="80" ry="20" fill="#1e293b" stroke="#3b82f6" stroke-width="2"/>
+          <text x="90" y="24" fill="#e2e8f0" font-size="11" font-weight="600" text-anchor="middle">Manage Classes</text>
+        </g>
+        <g transform="translate(230, 180)">
+          <ellipse cx="90" cy="20" rx="80" ry="20" fill="#1e293b" stroke="#10b981" stroke-width="2"/>
+          <text x="90" y="24" fill="#e2e8f0" font-size="11" font-weight="600" text-anchor="middle">Record Attendance</text>
+        </g>
+        <g transform="translate(230, 235)">
+          <ellipse cx="90" cy="20" rx="80" ry="20" fill="#1e293b" stroke="#10b981" stroke-width="2"/>
+          <text x="90" y="24" fill="#e2e8f0" font-size="11" font-weight="600" text-anchor="middle">Record Marks/Grades</text>
+        </g>
+        <g transform="translate(230, 290)">
+          <ellipse cx="90" cy="20" rx="80" ry="20" fill="#1e293b" stroke="#a855f7" stroke-width="2"/>
+          <text x="90" y="24" fill="#e2e8f0" font-size="11" font-weight="600" text-anchor="middle">View Child Progress</text>
+        </g>
+
+        <!-- Use Cases Column 2 -->
+        <g transform="translate(450, 70)">
+          <ellipse cx="90" cy="20" rx="80" ry="20" fill="#1e293b" stroke="#3b82f6" stroke-width="2"/>
+          <text x="90" y="24" fill="#e2e8f0" font-size="11" font-weight="600" text-anchor="middle">Overview Dashboard</text>
+        </g>
+        <g transform="translate(450, 145)">
+          <ellipse cx="90" cy="20" rx="80" ry="20" fill="#1e293b" stroke="#3b82f6" stroke-width="2"/>
+          <text x="90" y="24" fill="#e2e8f0" font-size="11" font-weight="600" text-anchor="middle">Create Announcements</text>
+        </g>
+        <g transform="translate(450, 220)">
+          <ellipse cx="90" cy="20" rx="80" ry="20" fill="#1e293b" stroke="#a855f7" stroke-width="2"/>
+          <text x="90" y="24" fill="#e2e8f0" font-size="11" font-weight="600" text-anchor="middle">Teacher-Parent Messaging</text>
+        </g>
+        <g transform="translate(450, 295)">
+          <ellipse cx="90" cy="20" rx="80" ry="20" fill="#1e293b" stroke="#a855f7" stroke-width="2"/>
+          <text x="90" y="24" fill="#e2e8f0" font-size="11" font-weight="600" text-anchor="middle">View Student Profile</text>
+        </g>
+
+        <!-- Connecting Lines -->
+        <!-- Admin -->
+        <line x1="160" y1="80" x2="230" y2="90" stroke="#3b82f6" stroke-width="2" opacity="0.6"/>
+        <line x1="160" y1="80" x2="230" y2="145" stroke="#3b82f6" stroke-width="2" opacity="0.6"/>
+        <line x1="160" y1="80" x2="450" y2="90" stroke="#3b82f6" stroke-width="2" opacity="0.6"/>
+        <line x1="160" y1="80" x2="450" y2="165" stroke="#3b82f6" stroke-width="2" opacity="0.6"/>
+
+        <!-- Teacher -->
+        <line x1="160" y1="190" x2="230" y2="200" stroke="#10b981" stroke-width="2" opacity="0.6"/>
+        <line x1="160" y1="190" x2="230" y2="255" stroke="#10b981" stroke-width="2" opacity="0.6"/>
+        <line x1="160" y1="190" x2="450" y2="240" stroke="#10b981" stroke-width="2" opacity="0.6"/>
+
+        <!-- Parent -->
+        <line x1="160" y1="300" x2="230" y2="310" stroke="#a855f7" stroke-width="2" opacity="0.6"/>
+        <line x1="160" y1="300" x2="450" y2="240" stroke="#a855f7" stroke-width="2" opacity="0.6"/>
+        <line x1="160" y1="300" x2="450" y2="315" stroke="#a855f7" stroke-width="2" opacity="0.6"/>
+      </svg>
+    </div>
+  </section>
+
+  <!-- Detailed Use Cases by Role -->
+  
+  <!-- ADMIN ROLE -->
+  <div class="uc-group">
+    <div class="group-header bg-admin">👨‍💼 Admin Role Use Cases</div>
+
+    <!-- UC-01 -->
+    <table class="uc-table">
+      <tr>
+        <th>Use Case ID & Name</th>
+        <td class="uc-title-cell">UC-01: Register & Manage User Accounts</td>
+      </tr>
+      <tr>
+        <th>Primary Actor</th>
+        <td>School Admin</td>
+      </tr>
+      <tr>
+        <th>Precondition</th>
+        <td>Admin is logged in with active session token</td>
+      </tr>
+      <tr>
+        <th>Trigger</th>
+        <td>Admin taps "Add Teacher" or "Add Parent" on Admin Dashboard</td>
+      </tr>
+      <tr>
+        <th>Main Flow</th>
+        <td>
+          <ol class="flow-list">
+            <li>Admin opens user registration form in the mobile app.</li>
+            <li>Admin enters user's full name, email, phone number, and temporary password.</li>
+            <li>Backend checks database to ensure email is unique.</li>
+            <li>Backend inserts new record into <code>users</code> table with role (<code>teacher</code> / <code>parent</code>).</li>
+            <li>Backend creates linked detail record in <code>teachers</code> or <code>parents</code> table.</li>
+            <li>App displays success message and updates user list immediately.</li>
+          </ol>
+        </td>
+      </tr>
+      <tr>
+        <th>Alternative Flow</th>
+        <td>If email already exists, system displays "Email already registered" error and admin adjusts email.</td>
+      </tr>
+      <tr>
+        <th>Postcondition</th>
+        <td>New teacher/parent can log into the mobile app with their credentials.</td>
+      </tr>
+    </table>
+
+    <!-- UC-02 -->
+    <table class="uc-table">
+      <tr>
+        <th>Use Case ID & Name</th>
+        <td class="uc-title-cell">UC-02: Create & Assign Class Streams</td>
+      </tr>
+      <tr>
+        <th>Primary Actor</th>
+        <td>School Admin</td>
+      </tr>
+      <tr>
+        <th>Precondition</th>
+        <td>Admin is logged in</td>
+      </tr>
+      <tr>
+        <th>Trigger</th>
+        <td>Admin selects "Add Class" from management menu</td>
+      </tr>
+      <tr>
+        <th>Main Flow</th>
+        <td>
+          <ol class="flow-list">
+            <li>Admin selects class level preset (e.g. Senior 3) or types custom class name.</li>
+            <li>Admin assigns a registered homeroom teacher from the teacher list.</li>
+            <li>System saves record in <code>classes</code> table.</li>
+            <li>System links teacher to class via <code>teacher_classes</code> table.</li>
+          </ol>
+        </td>
+      </tr>
+      <tr>
+        <th>Postcondition</th>
+        <td>Class stream is active and assigned teacher can record daily attendance for it.</td>
+      </tr>
+    </table>
+
+    <!-- UC-03 -->
+    <table class="uc-table">
+      <tr>
+        <th>Use Case ID & Name</th>
+        <td class="uc-title-cell">UC-03: View System Overview Dashboard</td>
+      </tr>
+      <tr>
+        <th>Primary Actor</th>
+        <td>School Admin</td>
+      </tr>
+      <tr>
+        <th>Precondition</th>
+        <td>Admin is logged in</td>
+      </tr>
+      <tr>
+        <th>Trigger</th>
+        <td>App opens Admin Dashboard screen</td>
+      </tr>
+      <tr>
+        <th>Main Flow</th>
+        <td>
+          <ol class="flow-list">
+            <li>App requests metrics from <code>/api/admin/get_overview.php</code>.</li>
+            <li>Backend calculates total live count of Students, Teachers, Parents, and Classes.</li>
+            <li>Dashboard renders live counter cards for quick school monitoring.</li>
+          </ol>
+        </td>
+      </tr>
+      <tr>
+        <th>Postcondition</th>
+        <td>Admin sees accurate real-time statistics of school population.</td>
+      </tr>
+    </table>
+
+    <!-- UC-07 -->
+    <table class="uc-table">
+      <tr>
+        <th>Use Case ID & Name</th>
+        <td class="uc-title-cell">UC-07: Post School Announcement</td>
+      </tr>
+      <tr>
+        <th>Primary Actor</th>
+        <td>School Admin</td>
+      </tr>
+      <tr>
+        <th>Precondition</th>
+        <td>Admin is logged in</td>
+      </tr>
+      <tr>
+        <th>Trigger</th>
+        <td>Admin taps "New Announcement" button</td>
+      </tr>
+      <tr>
+        <th>Main Flow</th>
+        <td>
+          <ol class="flow-list">
+            <li>Admin inputs announcement title, body message, and target audience (All / Parents / Teachers).</li>
+            <li>Backend stores message in <code>announcements</code> table.</li>
+            <li>Announcement appears immediately on target users' home screens.</li>
+          </ol>
+        </td>
+      </tr>
+      <tr>
+        <th>Postcondition</th>
+        <td>School circular published and visible to intended recipients.</td>
+      </tr>
+    </table>
+  </div>
+
+  <!-- TEACHER ROLE -->
+  <div class="uc-group">
+    <div class="group-header bg-teacher">👨‍🏫 Teacher Role Use Cases</div>
+
+    <!-- UC-04 -->
+    <table class="uc-table">
+      <tr>
+        <th>Use Case ID & Name</th>
+        <td class="uc-title-cell">UC-04: Record Student Daily Attendance</td>
+      </tr>
+      <tr>
+        <th>Primary Actor</th>
+        <td>Class Teacher</td>
+      </tr>
+      <tr>
+        <th>Precondition</th>
+        <td>Teacher is logged in and assigned to a class stream</td>
+      </tr>
+      <tr>
+        <th>Trigger</th>
+        <td>Teacher opens Attendance Roll Call screen</td>
+      </tr>
+      <tr>
+        <th>Main Flow</th>
+        <td>
+          <ol class="flow-list">
+            <li>Teacher selects assigned class stream.</li>
+            <li>System fetches enrolled student roster for that class.</li>
+            <li>Teacher toggles each student status: <strong>Present</strong>, <strong>Absent</strong>, <strong>Late</strong>, or <strong>Excused</strong>.</li>
+            <li>Teacher taps <strong>"Submit Roll Call"</strong>.</li>
+            <li>Backend saves records to <code>attendance</code> table.</li>
+            <li>System generates automatic absence alert for parents of absent students.</li>
+          </ol>
+        </td>
+      </tr>
+      <tr>
+        <th>Postcondition</th>
+        <td>Daily attendance is recorded; parents receive instant alerts for absent children.</td>
+      </tr>
+    </table>
+
+    <!-- UC-05 -->
+    <table class="uc-table">
+      <tr>
+        <th>Use Case ID & Name</th>
+        <td class="uc-title-cell">UC-05: Record Academic Progress & Marks</td>
+      </tr>
+      <tr>
+        <th>Primary Actor</th>
+        <td>Class Teacher</td>
+      </tr>
+      <tr>
+        <th>Precondition</th>
+        <td>Teacher is logged in</td>
+      </tr>
+      <tr>
+        <th>Trigger</th>
+        <td>Teacher opens Gradebook screen</td>
+      </tr>
+      <tr>
+        <th>Main Flow</th>
+        <td>
+          <ol class="flow-list">
+            <li>Teacher selects student and subject.</li>
+            <li>Teacher enters assessment name, assessment type (Exam/Quiz/Homework), marks obtained, total marks, and remarks.</li>
+            <li>System stores evaluation in <code>student_progress</code> table.</li>
+          </ol>
+        </td>
+      </tr>
+      <tr>
+        <th>Postcondition</th>
+        <td>Grade is saved and instantly visible on parent's child report dashboard.</td>
+      </tr>
+    </table>
+
+    <!-- UC-08 -->
+    <table class="uc-table">
+      <tr>
+        <th>Use Case ID & Name</th>
+        <td class="uc-title-cell">UC-08: View Assigned Classes & Roster</td>
+      </tr>
+      <tr>
+        <th>Primary Actor</th>
+        <td>Class Teacher</td>
+      </tr>
+      <tr>
+        <th>Precondition</th>
+        <td>Teacher is logged in</td>
+      </tr>
+      <tr>
+        <th>Trigger</th>
+        <td>Teacher opens "My Classes" screen</td>
+      </tr>
+      <tr>
+        <th>Main Flow</th>
+        <td>
+          <ol class="flow-list">
+            <li>App calls <code>/api/teacher/get_my_classes.php</code>.</li>
+            <li>Backend returns list of streams assigned to this teacher.</li>
+            <li>Teacher selects class stream to view enrolled student roster.</li>
+          </ol>
+        </td>
+      </tr>
+      <tr>
+        <th>Postcondition</th>
+        <td>Teacher reviews class list and student details.</td>
+      </tr>
+    </table>
+  </div>
+
+  <!-- PARENT ROLE -->
+  <div class="uc-group">
+    <div class="group-header bg-parent">👪 Parent Role Use Cases</div>
+
+    <!-- UC-09 -->
+    <table class="uc-table">
+      <tr>
+        <th>Use Case ID & Name</th>
+        <td class="uc-title-cell">UC-09: Parent Views Child Dashboard</td>
+      </tr>
+      <tr>
+        <th>Primary Actor</th>
+        <td>Parent / Guardian</td>
+      </tr>
+      <tr>
+        <th>Precondition</th>
+        <td>Parent is logged in and linked to student(s)</td>
+      </tr>
+      <tr>
+        <th>Trigger</th>
+        <td>Parent opens app home screen</td>
+      </tr>
+      <tr>
+        <th>Main Flow</th>
+        <td>
+          <ol class="flow-list">
+            <li>App requests data from <code>/api/parent/dashboard.php</code> using parent session token.</li>
+            <li>Backend retrieves linked children from <code>parent_students</code> table.</li>
+            <li>App renders child cards showing overall attendance %, latest exam grades, and assigned homeroom teacher.</li>
+          </ol>
+        </td>
+      </tr>
+      <tr>
+        <th>Postcondition</th>
+        <td>Parent gains complete overview of child's school attendance and grades.</td>
+      </tr>
+    </table>
+
+    <!-- UC-10 -->
+    <table class="uc-table">
+      <tr>
+        <th>Use Case ID & Name</th>
+        <td class="uc-title-cell">UC-10: View Child Attendance History</td>
+      </tr>
+      <tr>
+        <th>Primary Actor</th>
+        <td>Parent / Guardian</td>
+      </tr>
+      <tr>
+        <th>Precondition</th>
+        <td>Parent logged in, child profile selected</td>
+      </tr>
+      <tr>
+        <th>Trigger</th>
+        <td>Parent taps "Attendance History" tab</td>
+      </tr>
+      <tr>
+        <th>Main Flow</th>
+        <td>
+          <ol class="flow-list">
+            <li>App calls <code>/api/parent/student_profile.php?student_id=X</code>.</li>
+            <li>Backend returns chronological list of daily attendance logs.</li>
+            <li>Parent views date-by-date status (Present/Absent/Late) with attendance percentage.</li>
+          </ol>
+        </td>
+      </tr>
+      <tr>
+        <th>Postcondition</th>
+        <td>Parent inspects complete attendance log.</td>
+      </tr>
+    </table>
+
+    <!-- UC-11 -->
+    <table class="uc-table">
+      <tr>
+        <th>Use Case ID & Name</th>
+        <td class="uc-title-cell">UC-11: View Child Academic Report Card</td>
+      </tr>
+      <tr>
+        <th>Primary Actor</th>
+        <td>Parent / Guardian</td>
+      </tr>
+      <tr>
+        <th>Precondition</th>
+        <td>Teacher has submitted marks for student</td>
+      </tr>
+      <tr>
+        <th>Trigger</th>
+        <td>Parent taps "Academic Report" tab</td>
+      </tr>
+      <tr>
+        <th>Main Flow</th>
+        <td>
+          <ol class="flow-list">
+            <li>System fetches <code>student_progress</code> records for child.</li>
+            <li>Displays subject marks, assessment titles, letter grades, teacher comments, and overall average score.</li>
+          </ol>
+        </td>
+      </tr>
+      <tr>
+        <th>Postcondition</th>
+        <td>Parent reviews child performance report card.</td>
+      </tr>
+    </table>
+
+    <!-- UC-06/12 -->
+    <table class="uc-table">
+      <tr>
+        <th>Use Case ID & Name</th>
+        <td class="uc-title-cell">UC-06 / UC-12: Teacher ↔ Parent Direct Messaging</td>
+      </tr>
+      <tr>
+        <th>Primary Actors</th>
+        <td>Teacher, Parent</td>
+      </tr>
+      <tr>
+        <th>Precondition</th>
+        <td>Both users logged in</td>
+      </tr>
+      <tr>
+        <th>Trigger</th>
+        <td>User opens Messaging screen and selects contact</td>
+      </tr>
+      <tr>
+        <th>Main Flow</th>
+        <td>
+          <ol class="flow-list">
+            <li>User selects recipient from contacts list.</li>
+            <li>User types message content and taps Send.</li>
+            <li>System saves message in <code>messages</code> table with timestamp and sender ID.</li>
+            <li>Recipient receives unread badge indicator; opening chat marks message as read.</li>
+          </ol>
+        </td>
+      </tr>
+      <tr>
+        <th>Postcondition</th>
+        <td>Direct communication logged and stored securely in chat thread.</td>
+      </tr>
+    </table>
+  </div>
+
+</div>
+
+</body>
+</html>

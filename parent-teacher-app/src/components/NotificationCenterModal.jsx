@@ -109,7 +109,7 @@ export function NotificationCenterModal({ visible, onClose }) {
 
   return (
     <Modal visible={visible} animationType="slide" transparent={false} onRequestClose={onClose}>
-      <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]}>
+      <SafeAreaView style={[styles.container, { backgroundColor: theme.surface }]}>
         {/* Header Bar */}
         <View style={styles.headerBar}>
           <TouchableOpacity
@@ -306,7 +306,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.three,
     paddingBottom: Spacing.two,
     borderBottomWidth: 1,
-    borderBottomColor: '#e2e8f01a',
+    borderBottomColor: '#E2E8F0',
   },
   headerTitleRow: {
     flexDirection: 'row',
@@ -375,7 +375,7 @@ const styles = StyleSheet.create({
     padding: Spacing.three,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: '#e2e8f01a',
+    borderColor: '#E2E8F0',
     gap: Spacing.one,
   },
   cardTopRow: {
@@ -451,7 +451,7 @@ const styles = StyleSheet.create({
     marginTop: 6,
     paddingTop: 6,
     borderTopWidth: 1,
-    borderTopColor: '#e2e8f01a',
+    borderTopColor: '#E2E8F0',
   },
   cardMarkReadBtn: {
     flexDirection: 'row',
@@ -478,7 +478,7 @@ const styles = StyleSheet.create({
   bottomCloseBar: {
     padding: Spacing.three,
     borderTopWidth: 1,
-    borderTopColor: '#e2e8f01a',
+    borderTopColor: '#E2E8F0',
   },
   bottomCloseBtn: {
     flexDirection: 'row',

@@ -4,6 +4,7 @@ import { SymbolView } from 'expo-symbols';
 import { useTheme } from '@/hooks/use-theme';
 import { TeacherClassProvider } from '@/context/TeacherClassContext';
 import { useSync } from '@/context/SyncContext';
+import { HeaderBackButton } from '@/components/HeaderBackButton';
 
 function TeacherTabs() {
   const theme = useTheme();
@@ -13,27 +14,50 @@ function TeacherTabs() {
     <Tabs
       screenOptions={{
         headerShown: true,
+        sceneStyle: { backgroundColor: 'transparent' },
         headerStyle: {
           backgroundColor: theme.background,
+          shadowColor: 'transparent',
+          elevation: 0,
+          borderBottomWidth: 0,
         },
-        headerTintColor: theme.text,
+        headerTitleStyle: {
+          fontWeight: '700',
+          fontSize: 17,
+          color: theme.background === 'transparent' ? '#FFFFFF' : theme.text,
+        },
+        headerTintColor: theme.background === 'transparent' ? '#FFFFFF' : theme.text,
         tabBarStyle: {
-          backgroundColor: theme.background,
-          borderTopColor: theme.backgroundElement,
+          backgroundColor: theme.backgroundElement,
+          borderTopColor: theme.border,
+          borderTopWidth: 1,
+          paddingTop: 6,
+          paddingBottom: Platform.OS === 'ios' ? 24 : 10,
+          height: Platform.OS === 'ios' ? 84 : 64,
+          shadowColor: '#000',
+          shadowOffset: { width: 0, height: -4 },
+          shadowOpacity: 0.06,
+          shadowRadius: 12,
+          elevation: 10,
         },
         tabBarActiveTintColor: '#14B8A6',
         tabBarInactiveTintColor: theme.textSecondary,
+        tabBarLabelStyle: {
+          fontSize: 11,
+          fontWeight: '600',
+          marginTop: 2,
+        },
         tabBarBadgeStyle: {
           backgroundColor: '#FF3B30',
           color: '#FFFFFF',
           fontSize: 10,
           fontWeight: 'bold',
           borderRadius: 10,
-          minWidth: 20,
-          height: 20,
-          lineHeight: Platform.OS === 'ios' ? 20 : 18,
+          minWidth: 18,
+          height: 18,
+          lineHeight: Platform.OS === 'ios' ? 18 : 16,
           textAlign: 'center',
-          paddingHorizontal: 4,
+          paddingHorizontal: 3,
           borderWidth: 0,
           borderColor: 'transparent',
           overflow: 'hidden',
@@ -59,6 +83,7 @@ function TeacherTabs() {
         options={{
           title: 'Roll-Call Attendance',
           tabBarLabel: 'Attendance',
+          headerLeft: () => <HeaderBackButton fallbackRoute="/(teacher)" label="Home" />,
           tabBarIcon: ({ color, size }) => (
             <SymbolView
               tintColor={color}
@@ -73,6 +98,7 @@ function TeacherTabs() {
         options={{
           title: 'Assessment Marks',
           tabBarLabel: 'Marks & Progress',
+          headerLeft: () => <HeaderBackButton fallbackRoute="/(teacher)" label="Home" />,
           tabBarIcon: ({ color, size }) => (
             <SymbolView
               tintColor={color}
@@ -87,6 +113,7 @@ function TeacherTabs() {
         options={{
           title: 'Parent Chat Inbox',
           tabBarLabel: 'Messages',
+          headerLeft: () => <HeaderBackButton fallbackRoute="/(teacher)" label="Home" />,
           tabBarBadge: unreadCounts?.unread_messages > 0 ? unreadCounts.unread_messages : undefined,
           tabBarIcon: ({ color, size }) => (
             <SymbolView
@@ -102,6 +129,7 @@ function TeacherTabs() {
         options={{
           title: 'School Noticeboard',
           tabBarLabel: 'Notices',
+          headerLeft: () => <HeaderBackButton fallbackRoute="/(teacher)" label="Home" />,
           tabBarBadge: unreadCounts?.unread_notifications > 0 ? unreadCounts.unread_notifications : undefined,
           tabBarIcon: ({ color, size }) => (
             <SymbolView

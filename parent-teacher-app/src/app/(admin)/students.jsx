@@ -1,9 +1,25 @@
-import React, { useState, useEffect, useContext } from 'react';
+// ============================================================
+// Admin - Manage Students Screen – Premium Design
+// SectionList by Class Stream + Swipeable Student Actions
+// Design: Avatar chips, admission badges, clean modals
+// ============================================================
+
+import React, { useState, useEffect, useContext, useMemo } from 'react';
 import {
-  StyleSheet, FlatList, ActivityIndicator, View, Alert,
-  TouchableOpacity, Modal, TextInput, ScrollView,
-  KeyboardAvoidingView, Platform
+  StyleSheet,
+  SectionList,
+  View,
+  Alert,
+  TouchableOpacity,
+  Modal,
+  TextInput,
+  ScrollView,
+  KeyboardAvoidingView,
+  Platform,
+  ActivityIndicator,
 } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import Swipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 import { AuthContext } from '@/context/AuthContext';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -12,60 +28,76 @@ import { Spacing } from '@/constants/theme';
 import { API_URL } from '@/constants/api';
 import { SymbolView } from 'expo-symbols';
 import { CustomLoader } from '@/components/CustomLoader';
-import { ActionMenuModal } from '@/components/ActionMenuModal';
+
+const getInitials = (name) => {
+  if (!name) return 'ST';
+  const parts = name.trim().split(' ');
+  return parts.length >= 2
+    ? `${parts[0][0]}${parts[1][0]}`.toUpperCase()
+    : name.slice(0, 2).toUpperCase();
+};
 
 export default function ManageStudentsScreen() {
   const { token } = useContext(AuthContext);
   const theme = useTheme();
 
-  const [students, setStudents]   = useState([]);
-  const [classes, setClasses]     = useState([]);
-  const [parents, setParents]     = useState([]);
-  const [loading, setLoading]     = useState(true);
+  const [students, setStudents] = useState([]);
+  const [classes, setClasses] = useState([]);
+  const [parents, setParents] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
   const [expandedStudentId, setExpandedStudentId] = useState(null);
-
-  const toggleExpandStudent = (id) => {
-    setExpandedStudentId((prev) => (prev === id ? null : id));
-  };
 
   // Register modal state
   const [registerModal, setRegisterModal] = useState(false);
-  const [fullName, setFullName]           = useState('');
-  const [gender, setGender]               = useState('Male');
+  const [fullName, setFullName] = useState('');
+  const [gender, setGender] = useState('Male');
   const [selectedClass, setSelectedClass] = useState(null);
-  const [customClass, setCustomClass]     = useState('');
-  const [combination, setCombination]     = useState('');
+  const [customClass, setCustomClass] = useState('');
+  const [combination, setCombination] = useState('');
   const [selectedParent, setSelectedParent] = useState(null);
 
   // Edit student modal state
-  const [editModal, setEditModal]         = useState(false);
-  const [editStudent, setEditStudent]     = useState(null);
-  const [editName, setEditName]           = useState('');
-  const [editGender, setEditGender]       = useState('Male');
-  const [editClass, setEditClass]         = useState(null);
+  const [editModal, setEditModal] = useState(false);
+  const [editStudent, setEditStudent] = useState(null);
+  const [editName, setEditName] = useState('');
+  const [editGender, setEditGender] = useState('Male');
+  const [editClass, setEditClass] = useState(null);
   const [editCustomClass, setEditCustomClass] = useState('');
   const [editCombination, setEditCombination] = useState('');
 
   // Inline "Register New Parent" inside student form
   const [showNewParentForm, setShowNewParentForm] = useState(false);
-  const [newParentName, setNewParentName]         = useState('');
-  const [newParentEmail, setNewParentEmail]       = useState('');
+  const [newParentName, setNewParentName] = useState('');
+  const [newParentEmail, setNewParentEmail] = useState('');
   const [newParentPassword, setNewParentPassword] = useState('password123');
 
-  const authHeaders = { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` };
+  const authHeaders = {
+    'Content-Type': 'application/json',
+    Authorization: `Bearer ${token}`,
+  };
 
   const fetchAll = async () => {
     try {
       if (students.length === 0) setLoading(true);
       const [sRes, cRes, pRes] = await Promise.all([
         fetch(`${API_URL}/admin/manage_students.php`, { headers: authHeaders }),
-        fetch(`${API_URL}/admin/manage_classes.php`,  { headers: authHeaders }),
-        fetch(`${API_URL}/admin/manage_parents.php`,  { headers: authHeaders }),
+        fetch(`${API_URL}/admin/manage_classes.php`, { headers: authHeaders }),
+        fetch(`${API_URL}/admin/manage_parents.php`, { headers: authHeaders }),
       ]);
-      if (sRes.ok) { const d = await sRes.json(); if (Array.isArray(d)) setStudents(d); }
-      if (cRes.ok) { const d = await cRes.json(); if (Array.isArray(d)) setClasses(d); }
-      if (pRes.ok) { const d = await pRes.json(); if (Array.isArray(d)) setParents(d); }
+      if (sRes.ok) {
+        const d = await sRes.json();
+        if (Array.isArray(d)) setStudents(d);
+      }
+      if (cRes.ok) {
+        const d = await cRes.json();
+        if (Array.isArray(d)) setClasses(d);
+      }
+      if (pRes.ok) {
+        const d = await pRes.json();
+        if (Array.isArray(d)) setParents(d);
+      }
     } catch (err) {
       console.log('Fetch error:', err.message);
     } finally {
@@ -73,12 +105,14 @@ export default function ManageStudentsScreen() {
     }
   };
 
-  useEffect(() => { fetchAll(); }, [token]);
+  useEffect(() => {
+    fetchAll();
+  }, [token]);
 
   const handleDeleteStudent = (student) => {
     Alert.alert(
-      'Delete Student',
-      `Are you sure you want to permanently delete ${student.full_name}?`,
+      'Delete Student Record',
+      `Permanently delete student ${student.full_name}?`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -88,7 +122,7 @@ export default function ManageStudentsScreen() {
             try {
               const res = await fetch(`${API_URL}/admin/manage_students.php?id=${student.id}`, {
                 method: 'DELETE',
-                headers: { 'Authorization': `Bearer ${token}` },
+                headers: authHeaders,
               });
               const data = await res.json();
               if (res.ok && data.success) {
@@ -106,7 +140,6 @@ export default function ManageStudentsScreen() {
     );
   };
 
-  // ─── Register New Parent inline ─────────────────────────────────────────────
   const handleRegisterNewParent = async () => {
     if (!newParentName.trim() || !newParentEmail.trim()) {
       Alert.alert('Validation', 'Parent name and email are required.');
@@ -119,27 +152,26 @@ export default function ManageStudentsScreen() {
         headers: authHeaders,
         body: JSON.stringify({
           full_name: newParentName.trim(),
-          email:     newParentEmail.trim(),
-          password:  newParentPassword.trim() || 'password123',
+          email: newParentEmail.trim(),
+          password: newParentPassword.trim(),
+          phone: '',
+          occupation: 'Parent',
+          address: '',
         }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to create parent');
-
-      Alert.alert('✅ Parent Created', `${newParentName} was registered. Refreshing parent list...`);
-      setShowNewParentForm(false);
-      setNewParentName(''); setNewParentEmail(''); setNewParentPassword('password123');
-
-      // Refresh parent list and auto-select the newly created parent
       const pRes = await fetch(`${API_URL}/admin/manage_parents.php`, { headers: authHeaders });
       if (pRes.ok) {
-        const pData = await pRes.json();
-        if (Array.isArray(pData)) {
-          setParents(pData);
-          const newP = pData.find(p => p.email === newParentEmail.trim());
-          if (newP) setSelectedParent(newP);
+        const pList = await pRes.json();
+        if (Array.isArray(pList)) {
+          setParents(pList);
+          const created = pList.find((p) => p.email === newParentEmail.trim());
+          if (created) setSelectedParent(created);
         }
       }
+      setShowNewParentForm(false);
+      Alert.alert('Parent Created', `Guardian account created for ${newParentName}.`);
     } catch (err) {
       Alert.alert('Error', err.message);
     } finally {
@@ -147,451 +179,846 @@ export default function ManageStudentsScreen() {
     }
   };
 
-  // ─── Register Student ────────────────────────────────────────────────────────
   const handleRegisterStudent = async () => {
     if (!fullName.trim()) {
-      Alert.alert('Validation Error', 'Please enter student full name.');
+      Alert.alert('Validation Error', 'Student full name is required.');
       return;
     }
+    const resolvedClassName = selectedClass?.class_name || customClass.trim();
+    if (!resolvedClassName) {
+      Alert.alert('Validation Error', 'Please choose or enter a class stream.');
+      return;
+    }
+
     try {
       setSubmitting(true);
+      const payload = {
+        full_name: fullName.trim(),
+        gender,
+        class_name: resolvedClassName,
+        combination: combination.trim() || null,
+        parent_id: selectedParent ? selectedParent.parent_id : null,
+      };
+
       const res = await fetch(`${API_URL}/admin/manage_students.php`, {
         method: 'POST',
         headers: authHeaders,
-        body: JSON.stringify({
-          full_name:          fullName.trim(),
-          gender,
-          class_id:           selectedClass ? selectedClass.id : null,
-          custom_class_name:  customClass.trim() || null,
-          combination:        combination.trim() || null,
-          parent_user_id:     selectedParent ? selectedParent.user_id : null,
-          date_of_birth:      '2010-01-01',
-        }),
+        body: JSON.stringify(payload),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to register student');
 
-      Alert.alert('✅ Student Enrolled', `${fullName} registered with ID ${data.admission_number}`);
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to enroll student');
+
+      Alert.alert(
+        'Student Enrolled',
+        `Student ${fullName} enrolled with Admission #: ${data.admission_number || 'Auto-assigned'}!`
+      );
       setRegisterModal(false);
-      setFullName(''); setCustomClass(''); setCombination(''); setSelectedClass(null); setSelectedParent(null); setGender('Male');
+      setFullName('');
+      setSelectedClass(null);
+      setCustomClass('');
+      setCombination('');
+      setSelectedParent(null);
       fetchAll();
     } catch (err) {
-      Alert.alert('Registration Error', err.message);
+      Alert.alert('Enrollment Error', err.message || 'Failed to enroll student.');
     } finally {
       setSubmitting(false);
     }
   };
 
-  // ─── Open Edit Modal ─────────────────────────────────────────────────────────
   const openEditModal = (student) => {
     setEditStudent(student);
     setEditName(student.full_name || '');
     setEditGender(student.gender || 'Male');
-    setEditClass(classes.find(c => c.id === student.class_id) || null);
+    const matched = classes.find((c) => c.class_name === student.class_name);
+    setEditClass(matched || null);
+    setEditCustomClass(matched ? '' : student.class_name || '');
     setEditCombination(student.combination || '');
-    setEditCustomClass('');
     setEditModal(true);
   };
 
-  // ─── Save Edit ───────────────────────────────────────────────────────────────
   const handleSaveEdit = async () => {
-    if (!editName.trim()) { Alert.alert('Validation', 'Name cannot be empty.'); return; }
+    if (!editName.trim()) {
+      Alert.alert('Validation', 'Student name cannot be empty.');
+      return;
+    }
+    const resolvedClass = editClass?.class_name || editCustomClass.trim();
     try {
       setSubmitting(true);
       const res = await fetch(`${API_URL}/admin/manage_students.php`, {
         method: 'PUT',
         headers: authHeaders,
         body: JSON.stringify({
-          id:                 editStudent.id,
-          full_name:          editName.trim(),
-          gender:             editGender,
-          class_id:           editClass ? editClass.id : null,
-          custom_class_name:  editCustomClass.trim() || null,
-          combination:        editCombination.trim() || null,
+          id: editStudent.id,
+          full_name: editName.trim(),
+          gender: editGender,
+          class_name: resolvedClass,
+          combination: editCombination.trim() || null,
         }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to update student');
-
-      Alert.alert('✅ Updated', 'Student information saved.');
+      Alert.alert('Updated', 'Student details updated successfully.');
       setEditModal(false);
       fetchAll();
     } catch (err) {
-      Alert.alert('Update Error', err.message);
+      Alert.alert('Error', err.message);
     } finally {
       setSubmitting(false);
     }
   };
 
+  // Group students into SectionList by class stream
+  const sections = useMemo(() => {
+    let list = students;
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase();
+      list = list.filter(
+        (s) =>
+          (s.full_name && s.full_name.toLowerCase().includes(q)) ||
+          (s.admission_number && s.admission_number.toLowerCase().includes(q)) ||
+          (s.class_name && s.class_name.toLowerCase().includes(q)) ||
+          (s.parent_name && s.parent_name.toLowerCase().includes(q))
+      );
+    }
+
+    const groups = {};
+    list.forEach((stu) => {
+      const cName = stu.class_name || 'Unassigned Stream';
+      if (!groups[cName]) groups[cName] = [];
+      groups[cName].push(stu);
+    });
+
+    return Object.keys(groups)
+      .sort()
+      .map((stream) => ({
+        title: stream,
+        data: groups[stream],
+      }));
+  }, [students, searchQuery]);
+
+  const renderRightActions = (item) => (
+    <View style={styles.swipeActionsContainer}>
+      <TouchableOpacity
+        onPress={() => openEditModal(item)}
+        style={[styles.swipeBtn, { backgroundColor: '#14B8A6' }]}
+        activeOpacity={0.8}
+      >
+        <SymbolView tintColor="#ffffff" name="square.and.pencil" size={18} />
+        <ThemedText style={styles.swipeBtnText}>Edit</ThemedText>
+      </TouchableOpacity>
+      <TouchableOpacity
+        onPress={() => handleDeleteStudent(item)}
+        style={[styles.swipeBtn, { backgroundColor: '#FF3B30' }]}
+        activeOpacity={0.8}
+      >
+        <SymbolView tintColor="#ffffff" name="trash.fill" size={18} />
+        <ThemedText style={styles.swipeBtnText}>Delete</ThemedText>
+      </TouchableOpacity>
+    </View>
+  );
+
   if (loading && students.length === 0) {
-    return <CustomLoader fullScreen message="Loading student database..." />;
+    return <CustomLoader fullScreen message="Loading student roster..." />;
   }
 
   return (
-    <ThemedView style={[styles.container, { backgroundColor: theme.background }]}>
-      <FlatList
-        data={students}
-        keyExtractor={(item) => item.id.toString()}
-        contentContainerStyle={styles.listContent}
-        ListHeaderComponent={
-          <View style={styles.header}>
-            <View style={styles.titleRow}>
-              <View style={{ flex: 1, paddingRight: Spacing.two }}>
-                <ThemedText type="subtitle">Student Directory</ThemedText>
-                <ThemedText type="small" themeColor="textSecondary">
-                  {students.length} student{students.length !== 1 ? 's' : ''} enrolled
-                </ThemedText>
-              </View>
-              <TouchableOpacity style={styles.addButton} onPress={() => setRegisterModal(true)}>
-                <SymbolView tintColor="#ffffff" name="person.badge.plus" size={18} />
-              </TouchableOpacity>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <ThemedView style={[styles.container, { backgroundColor: theme.background }]}>
+        {/* Header & Search */}
+        <View style={styles.headerBlock}>
+          <View style={styles.topRow}>
+            <View style={{ flex: 1 }}>
+              <ThemedText style={styles.screenTitle}>Student Enrollment</ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                All class streams & registered pupils ({students.length} students).
+              </ThemedText>
             </View>
+
+            <TouchableOpacity
+              style={styles.addBtn}
+              onPress={() => setRegisterModal(true)}
+              activeOpacity={0.8}
+            >
+              <SymbolView tintColor="#ffffff" name="plus.circle.fill" size={16} />
+              <ThemedText style={styles.addBtnText}>Enroll Student</ThemedText>
+            </TouchableOpacity>
           </View>
-        }
-        renderItem={({ item }) => {
-          const isExpanded = expandedStudentId === item.id;
-          return (
-            <ThemedView type="backgroundElement" style={[styles.card, { borderColor: isExpanded ? '#14B8A6' : '#e2e8f01a' }]}>
-              <TouchableOpacity onPress={() => toggleExpandStudent(item.id)} activeOpacity={0.7} style={styles.cardHeader}>
-                <View style={{ flex: 1 }}>
-                  <ThemedText type="smallBold" style={{ fontSize: 15 }}>{item.full_name}</ThemedText>
-                  <ThemedText type="small" themeColor="textSecondary">
-                    {item.admission_number} · {item.gender} · Parent: {item.parent_names || 'None'}
-                  </ThemedText>
-                  {item.combination ? (
-                    <ThemedText type="small" style={{ color: '#8B5CF6', marginTop: 2, fontWeight: '600' }}>
-                      📘 Combination / Track: {item.combination}
-                    </ThemedText>
-                  ) : null}
-                </View>
 
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.two }}>
-                  <View style={styles.classBadge}>
-                    <ThemedText style={styles.classText}>{item.class_name || 'Unassigned'}</ThemedText>
-                  </View>
-                  <SymbolView tintColor={isExpanded ? '#14B8A6' : theme.textSecondary} name={isExpanded ? "chevron.up.circle.fill" : "chevron.down.circle.fill"} size={22} />
-                </View>
+          {/* Search box */}
+          <View style={[styles.searchBox, { backgroundColor: theme.backgroundElement }]}>
+            <SymbolView tintColor="#64748B" name="magnifyingglass" size={14} />
+            <TextInput
+              style={[styles.searchInput, { color: theme.text }]}
+              placeholder="Search student, adm #, class or parent..."
+              placeholderTextColor="#64748B"
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+            />
+            {searchQuery.length > 0 && (
+              <TouchableOpacity onPress={() => setSearchQuery('')}>
+                <SymbolView tintColor="#64748B" name="xmark.circle.fill" size={14} />
               </TouchableOpacity>
+            )}
+          </View>
+        </View>
 
-              {/* Inline Expandable Action Bar */}
-              {isExpanded && (
-                <View style={styles.expandedDrawer}>
-                  <View style={styles.expandedActionRow}>
-                    <TouchableOpacity
-                      onPress={() => openEditModal(item)}
-                      style={[styles.expandedBtn, { backgroundColor: '#14B8A622', borderColor: '#14B8A655' }]}
-                      activeOpacity={0.75}
-                    >
-                      <SymbolView tintColor="#14B8A6" name="square.and.pencil" size={16} />
-                      <ThemedText style={[styles.expandedBtnText, { color: '#14B8A6' }]}>Edit Student</ThemedText>
-                    </TouchableOpacity>
-
-                    <TouchableOpacity
-                      onPress={() => handleDeleteStudent(item)}
-                      style={[styles.expandedBtn, { backgroundColor: '#FF3B3022', borderColor: '#FF3B3055' }]}
-                      activeOpacity={0.75}
-                    >
-                      <SymbolView tintColor="#FF3B30" name="trash.fill" size={16} />
-                      <ThemedText style={[styles.expandedBtnText, { color: '#FF3B30' }]}>Delete Record</ThemedText>
-                    </TouchableOpacity>
-                  </View>
-                </View>
-              )}
-            </ThemedView>
-          );
-        }}
-        ListEmptyComponent={
-          <ThemedView type="backgroundElement" style={styles.emptyCard}>
-            <SymbolView tintColor={theme.textSecondary} name="person.slash" size={32} />
-            <ThemedText type="smallBold">No Students Enrolled Yet</ThemedText>
-            <ThemedText type="small" themeColor="textSecondary">Tap + to register the first student.</ThemedText>
-          </ThemedView>
-        }
-      />
-
-      {/* ── Register Student Modal ── */}
-      <Modal visible={registerModal} animationType="slide" transparent>
-        <KeyboardAvoidingView
-          style={{ flex: 1 }}
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        >
-        <View style={styles.modalOverlay}>
-          <ThemedView type="backgroundElement" style={styles.modalContainer}>
-            <View style={styles.modalHeader}>
-              <ThemedText type="subtitle">Register New Student</ThemedText>
-              <TouchableOpacity onPress={() => { setRegisterModal(false); setShowNewParentForm(false); }}>
-                <SymbolView tintColor="#FF3B30" name="xmark.circle.fill" size={24} />
-              </TouchableOpacity>
+        {/* SectionList Grouped by Stream */}
+        <SectionList
+          sections={sections}
+          keyExtractor={(item) => item.id.toString()}
+          contentContainerStyle={styles.listContent}
+          stickySectionHeadersEnabled={false}
+          renderSectionHeader={({ section: { title, data } }) => (
+            <View style={styles.sectionHeaderRow}>
+              <View style={styles.sectionBadge}>
+                <SymbolView name="rectangle.3.group.fill" size={14} tintColor="#14B8A6" />
+                <ThemedText style={styles.sectionBadgeText}>{title}</ThemedText>
+              </View>
+              <ThemedText style={styles.sectionCountText}>{data.length} enrolled</ThemedText>
             </View>
+          )}
+          renderItem={({ item }) => {
+            const isExpanded = expandedStudentId === item.id;
+            return (
+              <Swipeable
+                renderRightActions={() => renderRightActions(item)}
+                friction={2}
+              >
+                <ThemedView type="backgroundElement" style={styles.card}>
+                  <TouchableOpacity
+                    onPress={() =>
+                      setExpandedStudentId((prev) => (prev === item.id ? null : item.id))
+                    }
+                    activeOpacity={0.7}
+                    style={styles.cardHeader}
+                  >
+                    <View style={styles.avatarCircle}>
+                      <ThemedText style={styles.avatarText}>
+                        {getInitials(item.full_name)}
+                      </ThemedText>
+                    </View>
 
-            <ScrollView contentContainerStyle={styles.modalForm} keyboardShouldPersistTaps="handled">
-              <ThemedText style={styles.label}>STUDENT FULL NAME</ThemedText>
-              <TextInput
-                style={[styles.input, { color: theme.text, borderColor: theme.backgroundSelected }]}
-                placeholder="e.g. John Doe"
-                placeholderTextColor={theme.textSecondary}
-                value={fullName}
-                onChangeText={setFullName}
-              />
+                    <View style={{ flex: 1 }}>
+                      <ThemedText style={styles.studentName}>{item.full_name}</ThemedText>
+                      <ThemedText type="small" themeColor="textSecondary">
+                        Adm: {item.admission_number || `#${item.id}`} · {item.gender || 'Student'}
+                      </ThemedText>
+                    </View>
 
-              <ThemedText style={styles.label}>GENDER</ThemedText>
-              <View style={styles.chipsRow}>
-                {['Male', 'Female'].map(g => (
-                  <TouchableOpacity key={g} onPress={() => setGender(g)}
-                    style={[styles.chip, { backgroundColor: gender === g ? '#14B8A6' : theme.backgroundSelected }]}>
-                    <ThemedText type="smallBold" style={{ color: gender === g ? '#fff' : theme.text }}>{g}</ThemedText>
+                    <View style={styles.streamPill}>
+                      <ThemedText style={styles.streamPillText}>
+                        {item.class_name}
+                      </ThemedText>
+                    </View>
                   </TouchableOpacity>
-                ))}
-              </View>
 
-              <ThemedText style={styles.label}>ASSIGN PREDEFINED CLASS STREAM</ThemedText>
-              <View style={styles.chipsWrap}>
-                {classes.length === 0
-                  ? <ThemedText type="small" themeColor="textSecondary">No classes yet. Enter custom class below.</ThemedText>
-                  : classes.map(c => (
-                    <TouchableOpacity key={c.id} onPress={() => {
-                      if (selectedClass?.id === c.id) {
-                        setSelectedClass(null);
-                      } else {
-                        setSelectedClass(c);
-                        setCustomClass('');
-                      }
-                    }}
-                      style={[styles.chip, { backgroundColor: selectedClass?.id === c.id ? '#34C759' : theme.backgroundSelected }]}>
-                      <ThemedText type="smallBold" style={{ color: selectedClass?.id === c.id ? '#fff' : theme.text }}>{c.class_name}</ThemedText>
-                    </TouchableOpacity>
-                  ))}
-              </View>
-
-              <ThemedText style={styles.label}>OR TYPE CUSTOM CLASS / STREAM</ThemedText>
-              <TextInput
-                style={[styles.input, { color: theme.text, borderColor: theme.backgroundSelected }]}
-                placeholder="e.g. Senior 5 Science, Senior 6 Arts"
-                placeholderTextColor={theme.textSecondary}
-                value={customClass}
-                onChangeText={(text) => {
-                  setCustomClass(text);
-                  if (text) setSelectedClass(null);
-                }}
-              />
-
-              <ThemedText style={styles.label}>SUBJECT COMBINATION / TRACK (e.g. FOR A'LEVEL)</ThemedText>
-              <TextInput
-                style={[styles.input, { color: theme.text, borderColor: theme.backgroundSelected }]}
-                placeholder="e.g. PCM/ICT, BCM/SubMath, HEG, Technical, etc."
-                placeholderTextColor={theme.textSecondary}
-                value={combination}
-                onChangeText={setCombination}
-              />
-
-              {/* Parent Section */}
-              <View style={styles.sectionHeader}>
-                <ThemedText style={styles.label}>LINK PARENT ACCOUNT</ThemedText>
-                <TouchableOpacity onPress={() => setShowNewParentForm(!showNewParentForm)}
-                  style={styles.newParentBtn}>
-                  <SymbolView tintColor="#FF9500" name={showNewParentForm ? 'minus.circle' : 'plus.circle'} size={16} />
-                  <ThemedText style={styles.newParentBtnText}>
-                    {showNewParentForm ? 'Cancel' : 'Register New Parent'}
-                  </ThemedText>
-                </TouchableOpacity>
-              </View>
-
-              {showNewParentForm ? (
-                <ThemedView type="backgroundElement" style={styles.inlineForm}>
-                  <ThemedText type="smallBold" style={{ marginBottom: Spacing.two, color: '#FF9500' }}>
-                    📝 New Parent Registration
-                  </ThemedText>
-                  <TextInput style={[styles.input, { color: theme.text, borderColor: '#FF9500' }]}
-                    placeholder="Parent Full Name" placeholderTextColor={theme.textSecondary}
-                    value={newParentName} onChangeText={setNewParentName} />
-                  <TextInput style={[styles.input, { color: theme.text, borderColor: '#FF9500', marginTop: Spacing.two }]}
-                    placeholder="Parent Email Address" placeholderTextColor={theme.textSecondary}
-                    value={newParentEmail} onChangeText={setNewParentEmail} keyboardType="email-address" autoCapitalize="none" />
-                  <TextInput style={[styles.input, { color: theme.text, borderColor: '#FF9500', marginTop: Spacing.two }]}
-                    placeholder="Temporary Password" placeholderTextColor={theme.textSecondary}
-                    value={newParentPassword} onChangeText={setNewParentPassword} secureTextEntry />
-                  <TouchableOpacity style={[styles.submitBtn, { backgroundColor: '#FF9500', marginTop: Spacing.two }]}
-                    onPress={handleRegisterNewParent} disabled={submitting}>
-                    {submitting ? <ActivityIndicator color="#fff" /> : (
-                      <ThemedText style={styles.submitBtnText}>Create Parent Account</ThemedText>
+                  {/* Guardian snippet */}
+                  <View style={styles.cardSummaryRow}>
+                    <View style={styles.parentRow}>
+                      <SymbolView name="person.2.fill" size={12} tintColor="#14B8A6" />
+                      <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+                        Guardian: {item.parent_name || 'Not linked'}
+                      </ThemedText>
+                    </View>
+                    {item.combination && (
+                      <View style={styles.combBadge}>
+                        <ThemedText style={styles.combText}>{item.combination}</ThemedText>
+                      </View>
                     )}
-                  </TouchableOpacity>
+                  </View>
+
+                  {/* Expanded Accordion */}
+                  {isExpanded && (
+                    <View style={styles.expandedDrawer}>
+                      <ThemedText type="small">🆔 Roll No: #{item.id}</ThemedText>
+                      <ThemedText type="small">
+                        👨‍👩‍👦 Linked Parent: {item.parent_name || 'None'} ({item.parent_phone || 'No phone'})
+                      </ThemedText>
+
+                      <View style={styles.actionBtnRow}>
+                        <TouchableOpacity
+                          onPress={() => openEditModal(item)}
+                          style={[styles.actionBtn, { backgroundColor: '#14B8A618' }]}
+                          activeOpacity={0.75}
+                        >
+                          <SymbolView tintColor="#14B8A6" name="square.and.pencil" size={14} />
+                          <ThemedText style={[styles.actionBtnText, { color: '#14B8A6' }]}>
+                            Edit Record
+                          </ThemedText>
+                        </TouchableOpacity>
+
+                        <TouchableOpacity
+                          onPress={() => handleDeleteStudent(item)}
+                          style={[styles.actionBtn, { backgroundColor: '#FF3B3018' }]}
+                          activeOpacity={0.75}
+                        >
+                          <SymbolView tintColor="#FF3B30" name="trash.fill" size={14} />
+                          <ThemedText style={[styles.actionBtnText, { color: '#FF3B30' }]}>
+                            Remove
+                          </ThemedText>
+                        </TouchableOpacity>
+                      </View>
+                    </View>
+                  )}
                 </ThemedView>
-              ) : (
-                <View style={styles.chipsWrap}>
-                  {parents.length === 0
-                    ? <ThemedText type="small" themeColor="textSecondary">No parents registered. Use "Register New Parent" above.</ThemedText>
-                    : parents.map(p => (
-                      <TouchableOpacity key={p.parent_id} onPress={() => setSelectedParent(selectedParent?.parent_id === p.parent_id ? null : p)}
-                        style={[styles.chip, { backgroundColor: selectedParent?.parent_id === p.parent_id ? '#FF9500' : theme.backgroundSelected }]}>
-                        <ThemedText type="smallBold" style={{ color: selectedParent?.parent_id === p.parent_id ? '#fff' : theme.text }}>{p.full_name}</ThemedText>
+              </Swipeable>
+            );
+          }}
+          ListEmptyComponent={
+            <ThemedView type="backgroundElement" style={styles.emptyCard}>
+              <SymbolView tintColor="#64748B" name="graduationcap" size={36} />
+              <ThemedText style={styles.emptyTitle}>No Students Enrolled</ThemedText>
+              <ThemedText style={styles.emptySub}>
+                Tap "+ Enroll Student" to register pupils into classes.
+              </ThemedText>
+            </ThemedView>
+          }
+        />
+
+        {/* Enroll Student Modal */}
+        <Modal visible={registerModal} animationType="slide" transparent>
+          <KeyboardAvoidingView
+            style={{ flex: 1 }}
+            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          >
+            <View style={styles.modalOverlay}>
+              <ThemedView type="backgroundElement" style={styles.modalContainer}>
+                <View style={styles.modalHeader}>
+                  <ThemedText type="subtitle">Enroll New Student</ThemedText>
+                  <TouchableOpacity onPress={() => setRegisterModal(false)}>
+                    <SymbolView tintColor="#FF3B30" name="xmark.circle.fill" size={24} />
+                  </TouchableOpacity>
+                </View>
+
+                <ScrollView
+                  contentContainerStyle={styles.modalForm}
+                  keyboardShouldPersistTaps="handled"
+                >
+                  <ThemedText style={styles.label}>Full Name</ThemedText>
+                  <TextInput
+                    style={[
+                      styles.input,
+                      { color: theme.text, backgroundColor: theme.backgroundSelected },
+                    ]}
+                    placeholder="e.g. Mukasa Brian, Babirye Joy"
+                    placeholderTextColor="#64748B"
+                    value={fullName}
+                    onChangeText={setFullName}
+                  />
+
+                  <ThemedText style={styles.label}>Gender</ThemedText>
+                  <View style={styles.genderRow}>
+                    {['Male', 'Female'].map((g) => (
+                      <TouchableOpacity
+                        key={g}
+                        onPress={() => setGender(g)}
+                        style={[
+                          styles.genderBtn,
+                          gender === g ? styles.genderBtnActive : styles.genderBtnInactive,
+                        ]}
+                      >
+                        <ThemedText
+                          style={[
+                            styles.genderBtnText,
+                            gender === g && { color: '#ffffff' },
+                          ]}
+                        >
+                          {g}
+                        </ThemedText>
                       </TouchableOpacity>
                     ))}
-                </View>
-              )}
+                  </View>
 
-              <TouchableOpacity style={styles.submitBtn} onPress={handleRegisterStudent} disabled={submitting}>
-                {submitting ? <ActivityIndicator color="#fff" /> : (
-                  <>
-                    <SymbolView tintColor="#fff" name="checkmark.circle.fill" size={16} />
-                    <ThemedText style={styles.submitBtnText}>Enrol Student</ThemedText>
-                  </>
-                )}
-              </TouchableOpacity>
-            </ScrollView>
-          </ThemedView>
-        </View>
-        </KeyboardAvoidingView>
-      </Modal>
+                  <ThemedText style={styles.label}>Assign Class Stream</ThemedText>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                    <View style={{ flexDirection: 'row', gap: 6 }}>
+                      {classes.map((cls) => {
+                        const sel = selectedClass?.id === cls.id;
+                        return (
+                          <TouchableOpacity
+                            key={cls.id}
+                            onPress={() => setSelectedClass(sel ? null : cls)}
+                            style={[
+                              styles.classChip,
+                              sel ? styles.classChipActive : styles.classChipInactive,
+                            ]}
+                          >
+                            <ThemedText
+                              style={[
+                                styles.classChipText,
+                                sel && { color: '#ffffff', fontWeight: '700' },
+                              ]}
+                            >
+                              {cls.class_name}
+                            </ThemedText>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+                  </ScrollView>
 
-      {/* ── Edit Student Modal ── */}
-      <Modal visible={editModal} animationType="slide" transparent>
-        <KeyboardAvoidingView
-          style={{ flex: 1 }}
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        >
-        <View style={styles.modalOverlay}>
-          <ThemedView type="backgroundElement" style={styles.modalContainer}>
-            <View style={styles.modalHeader}>
-              <ThemedText type="subtitle">Edit Student</ThemedText>
-              <TouchableOpacity onPress={() => setEditModal(false)}>
-                <SymbolView tintColor="#FF3B30" name="xmark.circle.fill" size={24} />
-              </TouchableOpacity>
+                  <ThemedText style={styles.label}>Subject Combination (A-Level)</ThemedText>
+                  <TextInput
+                    style={[
+                      styles.input,
+                      { color: theme.text, backgroundColor: theme.backgroundSelected },
+                    ]}
+                    placeholder="e.g. PCM/ICT, BCM/Sub-Math, HEL/Div"
+                    placeholderTextColor="#64748B"
+                    value={combination}
+                    onChangeText={setCombination}
+                  />
+
+                  <ThemedText style={styles.label}>Link Parent / Guardian</ThemedText>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                    <View style={{ flexDirection: 'row', gap: 6 }}>
+                      {parents.map((p) => {
+                        const sel = selectedParent?.parent_id === p.parent_id;
+                        return (
+                          <TouchableOpacity
+                            key={p.parent_id}
+                            onPress={() => setSelectedParent(sel ? null : p)}
+                            style={[
+                              styles.classChip,
+                              sel ? styles.classChipActive : styles.classChipInactive,
+                            ]}
+                          >
+                            <ThemedText
+                              style={[
+                                styles.classChipText,
+                                sel && { color: '#ffffff', fontWeight: '700' },
+                              ]}
+                            >
+                              {p.full_name}
+                            </ThemedText>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+                  </ScrollView>
+
+                  <TouchableOpacity
+                    style={styles.modalSubmitBtn}
+                    onPress={handleRegisterStudent}
+                    disabled={submitting}
+                  >
+                    {submitting ? (
+                      <ActivityIndicator color="#ffffff" size="small" />
+                    ) : (
+                      <ThemedText style={styles.modalSubmitBtnText}>Enroll Pupil</ThemedText>
+                    )}
+                  </TouchableOpacity>
+                </ScrollView>
+              </ThemedView>
             </View>
-            <ScrollView contentContainerStyle={styles.modalForm} keyboardShouldPersistTaps="handled">
-              <ThemedText style={styles.label}>FULL NAME</ThemedText>
-              <TextInput style={[styles.input, { color: theme.text, borderColor: theme.backgroundSelected }]}
-                value={editName} onChangeText={setEditName} />
+          </KeyboardAvoidingView>
+        </Modal>
 
-              <ThemedText style={styles.label}>GENDER</ThemedText>
-              <View style={styles.chipsRow}>
-                {['Male', 'Female'].map(g => (
-                  <TouchableOpacity key={g} onPress={() => setEditGender(g)}
-                    style={[styles.chip, { backgroundColor: editGender === g ? '#14B8A6' : theme.backgroundSelected }]}>
-                    <ThemedText type="smallBold" style={{ color: editGender === g ? '#fff' : theme.text }}>{g}</ThemedText>
+        {/* Edit Modal */}
+        <Modal visible={editModal} animationType="slide" transparent>
+          <KeyboardAvoidingView
+            style={{ flex: 1 }}
+            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          >
+            <View style={styles.modalOverlay}>
+              <ThemedView type="backgroundElement" style={styles.modalContainer}>
+                <View style={styles.modalHeader}>
+                  <ThemedText type="subtitle">Edit Student Record</ThemedText>
+                  <TouchableOpacity onPress={() => setEditModal(false)}>
+                    <SymbolView tintColor="#FF3B30" name="xmark.circle.fill" size={24} />
                   </TouchableOpacity>
-                ))}
-              </View>
+                </View>
 
-              <ThemedText style={styles.label}>CLASS STREAM</ThemedText>
-              <View style={styles.chipsWrap}>
-                <TouchableOpacity onPress={() => { setEditClass(null); }}
-                  style={[styles.chip, { backgroundColor: (!editClass && !editCustomClass) ? '#8E8E93' : theme.backgroundSelected }]}>
-                  <ThemedText type="smallBold" style={{ color: (!editClass && !editCustomClass) ? '#fff' : theme.text }}>Unassigned</ThemedText>
-                </TouchableOpacity>
-                {classes.map(c => (
-                  <TouchableOpacity key={c.id} onPress={() => { setEditClass(c); setEditCustomClass(''); }}
-                    style={[styles.chip, { backgroundColor: editClass?.id === c.id ? '#34C759' : theme.backgroundSelected }]}>
-                    <ThemedText type="smallBold" style={{ color: editClass?.id === c.id ? '#fff' : theme.text }}>{c.class_name}</ThemedText>
+                <ScrollView
+                  contentContainerStyle={styles.modalForm}
+                  keyboardShouldPersistTaps="handled"
+                >
+                  <ThemedText style={styles.label}>Full Name</ThemedText>
+                  <TextInput
+                    style={[
+                      styles.input,
+                      { color: theme.text, backgroundColor: theme.backgroundSelected },
+                    ]}
+                    value={editName}
+                    onChangeText={setEditName}
+                  />
+
+                  <ThemedText style={styles.label}>Gender</ThemedText>
+                  <View style={styles.genderRow}>
+                    {['Male', 'Female'].map((g) => (
+                      <TouchableOpacity
+                        key={g}
+                        onPress={() => setEditGender(g)}
+                        style={[
+                          styles.genderBtn,
+                          editGender === g ? styles.genderBtnActive : styles.genderBtnInactive,
+                        ]}
+                      >
+                        <ThemedText
+                          style={[
+                            styles.genderBtnText,
+                            editGender === g && { color: '#ffffff' },
+                          ]}
+                        >
+                          {g}
+                        </ThemedText>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+
+                  <ThemedText style={styles.label}>Class Stream</ThemedText>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                    <View style={{ flexDirection: 'row', gap: 6 }}>
+                      {classes.map((cls) => {
+                        const sel = editClass?.id === cls.id;
+                        return (
+                          <TouchableOpacity
+                            key={cls.id}
+                            onPress={() => setEditClass(sel ? null : cls)}
+                            style={[
+                              styles.classChip,
+                              sel ? styles.classChipActive : styles.classChipInactive,
+                            ]}
+                          >
+                            <ThemedText
+                              style={[
+                                styles.classChipText,
+                                sel && { color: '#ffffff', fontWeight: '700' },
+                              ]}
+                            >
+                              {cls.class_name}
+                            </ThemedText>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+                  </ScrollView>
+
+                  <ThemedText style={styles.label}>Combination</ThemedText>
+                  <TextInput
+                    style={[
+                      styles.input,
+                      { color: theme.text, backgroundColor: theme.backgroundSelected },
+                    ]}
+                    value={editCombination}
+                    onChangeText={setEditCombination}
+                  />
+
+                  <TouchableOpacity
+                    style={styles.modalSubmitBtn}
+                    onPress={handleSaveEdit}
+                    disabled={submitting}
+                  >
+                    {submitting ? (
+                      <ActivityIndicator color="#ffffff" size="small" />
+                    ) : (
+                      <ThemedText style={styles.modalSubmitBtnText}>Save Changes</ThemedText>
+                    )}
                   </TouchableOpacity>
-                ))}
-              </View>
-
-              <ThemedText style={styles.label}>OR TYPE NEW / CUSTOM CLASS STREAM</ThemedText>
-              <TextInput
-                style={[styles.input, { color: theme.text, borderColor: theme.backgroundSelected }]}
-                placeholder="e.g. Senior 5 PCM, Senior 6 HEG"
-                placeholderTextColor={theme.textSecondary}
-                value={editCustomClass}
-                onChangeText={(text) => {
-                  setEditCustomClass(text);
-                  if (text) setEditClass(null);
-                }}
-              />
-
-              <ThemedText style={styles.label}>SUBJECT COMBINATION / TRACK (e.g. FOR A'LEVEL)</ThemedText>
-              <TextInput
-                style={[styles.input, { color: theme.text, borderColor: theme.backgroundSelected }]}
-                placeholder="e.g. PCM/ICT, BCM/SubMath, HEG, Technical, etc."
-                placeholderTextColor={theme.textSecondary}
-                value={editCombination}
-                onChangeText={setEditCombination}
-              />
-
-              <TouchableOpacity style={styles.submitBtn} onPress={handleSaveEdit} disabled={submitting}>
-                {submitting ? <ActivityIndicator color="#fff" /> : (
-                  <>
-                    <SymbolView tintColor="#fff" name="checkmark.circle.fill" size={16} />
-                    <ThemedText style={styles.submitBtnText}>Save Changes</ThemedText>
-                  </>
-                )}
-              </TouchableOpacity>
-            </ScrollView>
-          </ThemedView>
-        </View>
-        </KeyboardAvoidingView>
-      </Modal>
-    </ThemedView>
+                </ScrollView>
+              </ThemedView>
+            </View>
+          </KeyboardAvoidingView>
+        </Modal>
+      </ThemedView>
+    </GestureHandlerRootView>
   );
 }
 
 const styles = StyleSheet.create({
-  loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   container: { flex: 1 },
-  listContent: { padding: Spacing.three, gap: Spacing.two },
-  header: { marginBottom: Spacing.two },
-  titleRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', width: '100%' },
-  addButton: {
-    width: 44, height: 44, borderRadius: 22,
-    backgroundColor: '#FF3B30', justifyContent: 'center', alignItems: 'center',
-    flexShrink: 0,
-  },
-  card: { padding: Spacing.three, borderRadius: 16, borderWidth: 1, borderColor: '#e2e8f01a' },
-  cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  expandedDrawer: {
-    marginTop: Spacing.two,
+  headerBlock: {
+    paddingHorizontal: Spacing.three,
     paddingTop: Spacing.two,
-    borderTopWidth: 1,
-    borderTopColor: '#e2e8f01a',
+    gap: 10,
   },
-  expandedActionRow: {
+  topRow: {
     flexDirection: 'row',
-    gap: Spacing.two,
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
-  expandedBtn: {
-    flex: 1,
-    height: 44,
-    borderRadius: 12,
+  screenTitle: {
+    fontSize: 18,
+    fontWeight: '800',
+  },
+  addBtn: {
+    backgroundColor: '#14B8A6',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 14,
+    shadowColor: '#14B8A6',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  addBtnText: {
+    color: '#ffffff',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  searchBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    height: 38,
+    gap: 8,
     borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 13,
+    padding: 0,
+  },
+  listContent: {
+    paddingHorizontal: Spacing.three,
+    paddingBottom: 40,
+    paddingTop: Spacing.two,
+  },
+  sectionHeaderRow: {
     flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 12,
+    marginBottom: 8,
+  },
+  sectionBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#14B8A615',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 8,
+  },
+  sectionBadgeText: {
+    color: '#14B8A6',
+    fontWeight: '800',
+    fontSize: 12,
+  },
+  sectionCountText: {
+    color: '#64748B',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  card: {
+    borderRadius: 18,
+    padding: 14,
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
+    shadowRadius: 6,
+    elevation: 2,
+    gap: 10,
+  },
+  cardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  avatarCircle: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#3B82F618',
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  avatarText: {
+    color: '#3B82F6',
+    fontWeight: '800',
+    fontSize: 14,
+  },
+  studentName: {
+    fontSize: 15,
+    fontWeight: '800',
+  },
+  streamPill: {
+    backgroundColor: '#14B8A615',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8,
+  },
+  streamPillText: {
+    color: '#14B8A6',
+    fontSize: 10,
+    fontWeight: '800',
+  },
+  cardSummaryRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingTop: 6,
+    borderTopWidth: 1,
+    borderTopColor: '#E2E8F0',
+  },
+  parentRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flex: 1,
+  },
+  combBadge: {
+    backgroundColor: '#6366F115',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  combText: {
+    color: '#6366F1',
+    fontSize: 10,
+    fontWeight: '700',
+  },
+  expandedDrawer: {
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: '#E2E8F0',
+    gap: 6,
+  },
+  actionBtnRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 6,
+  },
+  actionBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 8,
+    borderRadius: 12,
+  },
+  actionBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  swipeActionsContainer: {
+    flexDirection: 'row',
+    width: 140,
+    marginBottom: 10,
+    gap: 4,
+  },
+  swipeBtn: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderRadius: 16,
+    gap: 4,
+  },
+  swipeBtnText: {
+    color: '#ffffff',
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  emptyCard: {
+    padding: 24,
+    borderRadius: 18,
+    alignItems: 'center',
+    marginTop: 20,
     gap: 8,
   },
-  expandedBtnText: {
-    fontSize: 13,
-    fontWeight: 'bold',
+  emptyTitle: {
+    fontSize: 15,
+    fontWeight: '800',
   },
-  classBadge: {
-    backgroundColor: '#14B8A622', paddingHorizontal: Spacing.two,
-    paddingVertical: 4, borderRadius: 8,
+  emptySub: {
+    fontSize: 12,
+    color: '#64748B',
+    textAlign: 'center',
   },
-  classText: { color: '#14B8A6', fontSize: 11, fontWeight: 'bold' },
-  editBtn: { padding: 2 },
-  emptyCard: { padding: Spacing.six, borderRadius: 16, alignItems: 'center', gap: Spacing.one },
-  modalOverlay: { flex: 1, backgroundColor: '#00000088', justifyContent: 'flex-end' },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'center',
+    padding: Spacing.four,
+  },
   modalContainer: {
-    borderTopLeftRadius: 24, borderTopRightRadius: 24,
-    padding: Spacing.four, maxHeight: '90%',
+    borderRadius: 20,
+    maxHeight: '85%',
+    padding: Spacing.three,
   },
   modalHeader: {
-    flexDirection: 'row', justifyContent: 'space-between',
-    alignItems: 'center', marginBottom: Spacing.two,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: Spacing.two,
   },
-  modalForm: { gap: Spacing.two, paddingBottom: Spacing.four },
-  label: { fontSize: 11, fontWeight: 'bold', letterSpacing: 1, marginTop: Spacing.one },
-  input: { height: 48, borderWidth: 1, borderRadius: 8, paddingHorizontal: Spacing.three, fontSize: 14 },
-  chipsRow: { flexDirection: 'row', gap: Spacing.two, paddingVertical: Spacing.half },
-  chipsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two, paddingVertical: Spacing.half },
-  chip: { paddingHorizontal: Spacing.three, paddingVertical: Spacing.two, borderRadius: 20 },
-  sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: Spacing.one },
-  newParentBtn: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  newParentBtnText: { color: '#FF9500', fontSize: 12, fontWeight: 'bold' },
-  inlineForm: { padding: Spacing.three, borderRadius: 12, borderWidth: 1, borderColor: '#FF950033' },
-  submitBtn: {
-    backgroundColor: '#34C759', height: 50, borderRadius: 12,
-    justifyContent: 'center', alignItems: 'center',
-    flexDirection: 'row', gap: Spacing.two, marginTop: Spacing.three,
+  modalForm: { gap: 10 },
+  label: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#64748B',
+    letterSpacing: 0.5,
   },
-  submitBtnText: { color: '#ffffff', fontWeight: 'bold', fontSize: 15 },
+  genderRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  genderBtn: {
+    flex: 1,
+    paddingVertical: 8,
+    borderRadius: 12,
+    alignItems: 'center',
+    borderWidth: 1,
+  },
+  genderBtnActive: {
+    backgroundColor: '#14B8A6',
+    borderColor: '#14B8A6',
+  },
+  genderBtnInactive: {
+    backgroundColor: '#F1F5F9',
+    borderColor: '#E2E8F0',
+  },
+  genderBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#64748B',
+  },
+  input: {
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 13,
+  },
+  classChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  classChipActive: {
+    backgroundColor: '#14B8A6',
+    borderColor: '#14B8A6',
+  },
+  classChipInactive: {
+    backgroundColor: '#F1F5F9',
+    borderColor: '#E2E8F0',
+  },
+  classChipText: {
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  modalSubmitBtn: {
+    backgroundColor: '#14B8A6',
+    borderRadius: 14,
+    paddingVertical: 12,
+    alignItems: 'center',
+    marginTop: 8,
+  },
+  modalSubmitBtnText: {
+    color: '#ffffff',
+    fontWeight: '800',
+    fontSize: 14,
+  },
 });

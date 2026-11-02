@@ -1,16 +1,14 @@
 <?php
 // ============================================================
 // Admin: System Overview Metrics Endpoint
-// File: parent-teacher-backend/admin/get_overview.php
+// File: parent-teacher-backend/api/admin/get_overview.php
 // Optimized: Single SQL query replaces 5 separate COUNT() calls
 // ============================================================
 
 require_once __DIR__ . '/../../config/database.php';
-require_once __DIR__ . '/../../auth_middleware.php';
+require_once __DIR__ . '/../../auth_middleware.php';   // provides authenticate_request()
 require_once __DIR__ . '/../../helpers/response.php';
-require_once __DIR__ . '/../../middleware/auth.php';
 require_once __DIR__ . '/../../models/init_models.php';
-require_once __DIR__ . '/../../middleware/auth.php';
 
 header('Content-Type: application/json');
 
@@ -27,7 +25,7 @@ try {
     $stmt = $pdo->query("
         SELECT
             (SELECT COUNT(*) FROM classes)                          AS total_classes,
-            (SELECT COUNT(*) FROM students WHERE status = 'active' OR status IS NULL OR status != 'inactive') AS total_students,
+            (SELECT COUNT(*) FROM students WHERE status IS NULL OR status != 'inactive') AS total_students,
             (SELECT COUNT(*) FROM teachers)                         AS total_teachers,
             (SELECT COUNT(*) FROM parents)                          AS total_parents,
             (SELECT COUNT(*) FROM users WHERE role = 'admin')       AS total_staff
@@ -46,6 +44,8 @@ try {
     ]);
 
 } catch (\PDOException $e) {
+    // Log full details on the server only; never expose DB internals to clients.
+    error_log('[admin/get_overview] ' . $e->getMessage());
     http_response_code(500);
-    echo json_encode(["success" => false, "error" => "Database operation failed: " . $e->getMessage()]);
+    echo json_encode(["success" => false, "error" => "Could not load overview metrics. Please try again later."]);
 }

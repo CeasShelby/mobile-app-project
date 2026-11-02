@@ -1,21 +1,38 @@
 import React from 'react';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { AuthProvider } from '@/context/AuthContext';
 import { SyncProvider } from '@/context/SyncContext';
-import { ThemeProvider } from '@/context/ThemeContext';
+import { ThemeProvider, useThemeContext } from '@/context/ThemeContext';
+import { Colors, LightGradient, LightGradientLocations } from '@/constants/theme';
+import { StatusBar } from 'expo-status-bar';
 
 SplashScreen.preventAutoHideAsync();
 
 function MainAppLayout() {
+  const { isDark } = useThemeContext();
   return (
-    <>
+    <View style={{ flex: 1, backgroundColor: isDark ? Colors.dark.background : LightGradient[LightGradient.length - 1] }}>
+      <StatusBar style="light" />
+      {!isDark && (
+        <LinearGradient
+          colors={LightGradient}
+          locations={LightGradientLocations}
+          style={StyleSheet.absoluteFill}
+        />
+      )}
       <AnimatedSplashOverlay />
-      <Stack screenOptions={{ headerShown: false }} />
-    </>
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: 'transparent' },
+        }}
+      />
+    </View>
   );
 }
 

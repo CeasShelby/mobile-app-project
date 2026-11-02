@@ -275,7 +275,7 @@ const styles = StyleSheet.create({
   },
   helperText: {
     fontSize: 13,
-    color: '#94A3B8',
+    color: '#64748B',
     textAlign: 'center',
     paddingHorizontal: 24,
     lineHeight: 19,

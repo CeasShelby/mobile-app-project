@@ -111,7 +111,7 @@ const styles = StyleSheet.create({
     paddingTop: Spacing.two,
     paddingBottom: Spacing.five,
     borderTopWidth: 1,
-    borderColor: '#e2e8f01a',
+    borderColor: '#E2E8F0',
   },
   dragPillWrapper: {
     alignItems: 'center',

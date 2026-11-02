@@ -8,6 +8,7 @@ export const AuthContext = createContext({
   user: null,
   token: null,
   loading: true,
+  setUser: () => {},
   login: async () => {},
   logout: async () => {},
   refreshProfile: async () => {},
@@ -98,7 +99,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, token, loading, login, logout, refreshProfile }}>
+    <AuthContext.Provider value={{ user, token, loading, setUser, login, logout, refreshProfile }}>
       {children}
     </AuthContext.Provider>
   );
